@@ -1,0 +1,191 @@
+# Finance Tracker — Product & Engineering Specification
+
+**Status:** Baseline synced to the streamlined Google Sheets workbook (Dec 2026). Reconcile against exported CSV fixtures before Milestone 1 implementation.
+**Product owner:** Matías
+**Primary source of truth:** The latest reviewed Google Sheets workbook (`Dashboard`, `Transactions`, `Accounts`, `Goals`), frozen as the migration baseline via CSV exports.
+
+## 1. Product goal
+
+Replace the user's established personal finance Google Sheets tracker with a dependable, responsive web application (PWA). Preserve the spreadsheet's real accounting behavior and historical data while making daily logging fast on phone and tablet.
+
+This is a personal finance tool, not a generic budgeting product. Do not redesign the user's financial method without explicit approval.
+
+## 2. Product principles
+
+1. Financial correctness takes priority over visual polish and feature breadth.
+2. Preserve source data; never silently discard, reinterpret, or normalize ambiguous transactions.
+3. All monetary calculations must be exact decimal/integer calculations—never binary floating point.
+4. Distinguish transaction-time FX (locked per transaction) from current valuation FX (live USD/COP rate for Net Worth).
+5. Transfers are not income or expenses.
+6. Every derived figure must be traceable to source transactions and documented rules.
+7. The spreadsheet is the migration and reconciliation oracle until the app is proven in parallel operation.
+8. Prefer a small, auditable modular monolith over premature distributed architecture.
+
+## 3. Scope
+
+### In scope for V1
+
+- Personal, single-owner finance tracker.
+- COP and USD accounts with `Available?` liquidity classification.
+- Income, expenses, transfers, FX conversions, lending (`Lend`) and returns (`Return`).
+- Optional per-transaction FX rate and calculated COP equivalent.
+- Linked multi-leg FX conversions using a shared `Transfer ID`.
+- Savings goals with `Reserved`, `Spent`, `Progress`, `Remaining`, `%`, and `Req. Monthly` calculations.
+- 3×3 Dashboard matching the approved spreadsheet layout with selectable reporting periods and a compact `Health` status indicator.
+- CSV-based historical data import with dry-run validation and an import report.
+- Responsive desktop, tablet, and mobile interface with fast mobile transaction entry.
+- PWA installation support.
+- Backup/export capability and clear recovery procedure.
+
+### Explicitly out of scope unless separately approved
+
+- Category budgets or spending caps.
+- Upcoming/planned bills or recurring bill calendars (explicitly removed from the workbook).
+- Free-to-Spend estimates (explicitly removed from the workbook).
+- Recent Transactions widget on the Dashboard (explicitly removed from the workbook).
+- `Goal Action` (`Allocate`/`Deallocate`) column or `Week` helper column (explicitly removed from the workbook).
+- Account reconciliation snapshots (`Actual Balance` / `Last Reconciled` columns).
+- Investment brokerage, portfolio performance, or tax advice.
+- Bank account aggregation / automatic bank ingestion.
+- Multi-user household collaboration.
+- Cryptocurrency or currencies beyond COP and USD.
+- Automatic deletion, deduplication, or rewriting of historical records.
+
+## 4. Existing workbook domain
+
+The workbook has four tabs:
+
+- `Transactions`
+- `Accounts`
+- `Goals`
+- `Dashboard`
+
+**Do not hardcode transaction counts.** Always derive counts and balances from the frozen CSV exports in `fixtures/source/`.
+
+Active and historical accounts include `Nu Main`, `Cash`, `PiBank`, `Arq USD`, `Money Lent`, `Nu Savings`, `Nu CDT`, `USD cash`, `Credit Card`, and `Money Borrowed`. Import all accounts present in `Accounts.csv`, preserving zero-balance historical accounts so past transactions remain intact.
+
+## 5. Core data model — proposed
+
+Review and finalize these entities in `/plan` before writing migrations.
+
+### Account
+
+- Stable ID and name.
+- Currency (`COP` or `USD`).
+- Account type / classification and `Available?` boolean (`Yes`/`No`).
+- Opening balance (imported exactly from `Accounts.csv`).
+- Active/archived or display-order state (zero-balance historical accounts must remain queryable).
+
+### Transaction
+
+- Stable application ID.
+- Transaction date.
+- Transaction type (`Expense`, `Income`, `Transfer`, `Lend`, `Return`, plus any other types present in the CSV).
+- Category and description.
+- Amount stored as exact `Decimal` (or integer minor units).
+- Currency (`COP` or `USD`).
+- Account and optional destination account (for transfers).
+- Optional Goal reference.
+- Optional locked `Transaction FX Rate` (COP per 1 USD).
+- Calculated `COP Equivalent`.
+- Optional `Transfer ID` linking related FX conversion legs.
+- Source-row identifier and import-batch identifier for auditability.
+
+### Goal
+
+- Stable ID and name.
+- Target amount and native currency (`COP` or `USD`).
+- Deadline date.
+- Derived metrics: `Reserved`, `Spent`, `Progress`, `Remaining`, completion `%`, and `Req. Monthly`.
+- Active filter: Dashboard displays only active goals (`Remaining > 0`) sorted by nearest deadline; completed goals remain on the `Goals` view.
+
+### FX rate
+
+- Currency pair (`USD/COP`).
+- Exact `Decimal` rate, observed timestamp, and source.
+- Distinguish transaction-locked rates from the live/reference rate used for current Net Worth valuation.
+- Never overwrite a locked transaction rate with a newer live rate.
+
+### Import batch / source mapping
+
+Preserve source filename, import timestamp, row number, raw source values, and import status so rejected or ambiguous rows can be audited.
+
+## 6. Accounting rules
+
+Confirm exact formulas against the exported CSVs during M1 reconciliation.
+
+### 6.1 Exact money
+
+- Never use Python `float` or JavaScript `number` for monetary arithmetic.
+- Use Python `Decimal` with explicit precision and rounding rules.
+- Serialize monetary values as decimal strings in API responses.
+- Never silently round imported values.
+
+### 6.2 Account balances & transfers
+
+- Account balances reconcile from opening balance plus ledger movements.
+- Transfers between accounts adjust balances only and are excluded from cash-flow Income, Expenses, Period Savings, and Savings Rate.
+- Linked FX conversion legs share a `Transfer ID` (e.g., `FX-001` at `3,445`, `FX-002` at `3,350`). Validate coherence across legs and flag mismatches without inventing balancing entries.
+
+### 6.3 COP/USD and FX
+
+- If a USD transaction has a `Transaction FX Rate`, use that locked rate for its `COP Equivalent`.
+- If a historical USD transaction has a blank FX rate (currently 4 older rows from Oct–Dec 2026), do not invent or backfill rates silently; follow the explicit fallback policy confirmed during `/grill-me`.
+- Current Net Worth values USD holdings at the current live/reference USD/COP rate.
+
+### 6.4 Goals
+
+- Goal funding (`Transfer` or `Income` tagged with a Goal) increases `Reserved`.
+- Goal spending (`Expense` tagged with a Goal) increases `Spent`.
+- **Direct spend from reserved accounts:** Paying a goal-tagged `Expense` directly from an account holding reserved funds for that goal (e.g., `PiBank`) reduces `Reserved` by up to the reserved amount in that account while increasing `Spent`, so `Progress = Reserved + Spent` never double-counts.
+- **FX-pair deduplication:** If both legs of a split FX conversion share the same `Transfer ID` and `Goal`, count the contribution only once.
+- Cross-currency goal transactions convert using the row's locked `Transaction FX Rate` when present, falling back to the reference rate only when blank.
+
+### 6.5 Liquidity, Net Worth, and Lending
+
+- **Net Worth:** COP holdings + USD holdings converted at the current USD/COP rate (accounting for liabilities per the workbook).
+- **Available COP:** Sum of COP accounts where `Available? = Yes` (excludes `PiBank`, `Arq USD`, `Money Lent`, etc.).
+- **Net Worth Floor:** Configurable target (currently `COP 10,000,000`), with `Buffer = Net Worth - Floor` and `SAFE` / warning status.
+- **Lending (`Lend` / `Return`):** Principal lent is not ordinary consumption expense; principal returned is not ordinary income. Preserve exact workbook behavior and flag any ambiguous historical rows rather than rewriting them silently.
+
+### 6.6 Dashboard (3×3 Layout)
+
+Reproduce the approved 3×3 Dashboard layout without adding extra widgets:
+
+- **Top bar:** `View` period selector (`This Month`, `All Time`, `Custom`, etc.), Start/End dates, live `USD/COP Rate`, and compact `Health` badge (`OK` / `WARNING`).
+- **Row 1:** `Current Position` (Net Worth, COP/USD split + micro-bar, Available COP, Net Worth Floor, Buffer, Status) | `Spending by Category` | `Income by Category`.
+- **Row 2:** `Net Worth Evolution` chart | `Spending Breakdown` chart | `Income Breakdown` chart.
+- **Row 3:** `Monthly Overview` (period selector + bar chart) | `Period Cash Flow` (Income, Expenses, Period Savings, Savings Rate, Transactions + Saved vs. Spent micro-bar) | `Goals` (active goals only, with inline progress bars).
+
+## 7. Migration and reconciliation — release gate
+
+1. Export all four tabs (`Transactions`, `Accounts`, `Goals`, `Dashboard`) to `fixtures/source/` (gitignored).
+2. Capture expected balances, goal totals, and period metrics independently in `fixtures/expected/` (gitignored).
+3. Importer must support dry-run mode, idempotency, and a full row-level report (read, accepted, rejected, skipped, warnings).
+4. Golden reconciliation tests must assert exact parity against `fixtures/expected/` for every account balance, currency total, Net Worth, Available COP, every goal metric, and Dashboard period totals.
+5. Any mismatch blocks Milestone 1. Never weaken assertions to make tests pass.
+
+## 8. Security, privacy, and reliability
+
+- Single-user by default; confirm authentication mechanism during `/grill-me`.
+- Never commit real financial CSVs, database dumps, `.env` files, or API keys to Git.
+- Use synthetic/redacted fixtures for any public CI.
+- Provide encrypted backup/export and verify restore before production use.
+- Never leak transaction descriptions or balances in operational logs.
+
+## 9. Milestones
+
+- **M0 — Discovery & Spec Lock:** Run `/grill-me`, resolve open decisions below, freeze CSV baseline. No application code yet.
+- **M1 — Accounting Engine, Importer & Golden Reconciliation:** Schema, domain services, CSV importer, and passing golden reconciliation tests.
+- **M2 — API, FX & Reporting:** REST API, FX rate fetching/locking, period-filtered Dashboard aggregations, and API tests.
+- **M3 — 3×3 Dashboard & Visual QA:** Dark-mode 3×3 Dashboard matching the approved layout, semantic colors, inline progress bars, and responsive desktop/tablet QA.
+- **M4 — Fast Mobile Logging & PWA:** Low-friction 2-tap transaction entry with visible smart defaults, transfer/goal tagging, and PWA installability.
+- **M5 — Hardening, Parallel Run & Deployment:** Security check, backup/restore test, private deployment, and 1–2 week parallel run alongside Sheets before retiring the spreadsheet.
+
+## 10. Open decisions — resolve during `/grill-me`
+
+1. Historical fallback policy for the 4 older USD rows with blank `Transaction FX Rate`.
+2. Live USD/COP FX API provider, caching TTL, failure behavior, and manual override.
+3. Authentication method and whether the app will be local-only or internet-accessible.
+4. Hosting, PostgreSQL setup, and backup/restore strategy.
+5. Whether offline transaction creation is needed in V1 (or read-only offline cache only).
