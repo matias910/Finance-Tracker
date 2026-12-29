@@ -1,0 +1,649 @@
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from django.contrib.auth import authenticate, login, logout
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction as db_transaction
+from django.db.models import ProtectedError, Q
+from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from rest_framework import status
+from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from finance.api.serializers import (
+    AccountSerializer,
+    AccountWriteSerializer,
+    CategoryBreakdownRowSerializer,
+    FinanceSettingsSerializer,
+    FxOverrideInputSerializer,
+    FxRateSnapshotSerializer,
+    FxTransferCreateSerializer,
+    GoalMetricsSerializer,
+    GoalWriteSerializer,
+    HealthReportSerializer,
+    LoginSerializer,
+    MonthlyNetWorthPointSerializer,
+    MonthlyOverviewRowSerializer,
+    PeriodCashFlowSerializer,
+    TransactionReadSerializer,
+    TransactionWriteSerializer,
+    UserSerializer,
+)
+from finance.api.throttling import LoginRateThrottle
+from finance.models import Account, Currency, FinanceSettings, Goal, Transaction, TransactionType
+from finance.services.dashboard import build_dashboard_report
+from finance.services.fx import (
+    FxRateUnavailableError,
+    clear_manual_fx_override,
+    create_fx_transfer_pair,
+    create_transaction,
+    refresh_live_fx_rate,
+    resolve_live_fx_rate,
+    set_manual_fx_override,
+    update_transaction,
+)
+from finance.services.goals import compute_goal_metrics
+from finance.services.integrity import run_integrity_checks
+from finance.services.ledger import compute_account_balances
+from finance.services.money import ZERO
+
+
+def _parse_iso_date(raw: str | None, field_name: str) -> date | None:
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ValueError(f"Invalid ISO date for {field_name}: expected YYYY-MM-DD.") from exc
+
+
+def _django_validation_response(exc: DjangoValidationError) -> Response:
+    if hasattr(exc, "message_dict"):
+        return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
+    return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ---------------------------------------------------------------------------
+# Authentication (Single-user Django session auth; no public signup)
+# ---------------------------------------------------------------------------
+
+
+@method_decorator(ensure_csrf_cookie, name="dispatch")
+class CsrfBootstrapView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request: Request) -> Response:
+        return Response({"detail": "CSRF cookie set."})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class LoginView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [LoginRateThrottle]
+
+    def post(self, request: Request) -> Response:
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = authenticate(
+            request,
+            username=serializer.validated_data["username"],
+            password=serializer.validated_data["password"],
+        )
+        if user is None or not user.is_active:
+            return Response(
+                {"detail": "Invalid credentials."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        login(request, user)
+        return Response(
+            UserSerializer(
+                {
+                    "authenticated": True,
+                    "username": user.username,
+                    "email": user.email,
+                }
+            ).data
+        )
+
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        logout(request)
+        return Response({"detail": "Logged out."})
+
+
+class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        return Response(
+            UserSerializer(
+                {
+                    "authenticated": True,
+                    "username": request.user.username,
+                    "email": request.user.email,
+                }
+            ).data
+        )
+
+
+# ---------------------------------------------------------------------------
+# Live USD/COP FX
+# ---------------------------------------------------------------------------
+
+
+class FxCurrentView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        try:
+            snapshot = resolve_live_fx_rate()
+        except FxRateUnavailableError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(FxRateSnapshotSerializer(snapshot).data)
+
+
+class FxRefreshView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        try:
+            snapshot = refresh_live_fx_rate()
+        except FxRateUnavailableError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(FxRateSnapshotSerializer(snapshot).data)
+
+
+class FxOverrideView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def put(self, request: Request) -> Response:
+        serializer = FxOverrideInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            snapshot = set_manual_fx_override(serializer.validated_data["rate"])
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+        return Response(FxRateSnapshotSerializer(snapshot).data)
+
+    def delete(self, request: Request) -> Response:
+        try:
+            snapshot = clear_manual_fx_override()
+        except FxRateUnavailableError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(FxRateSnapshotSerializer(snapshot).data)
+
+
+# ---------------------------------------------------------------------------
+# Accounts
+# ---------------------------------------------------------------------------
+
+
+class AccountListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        balances = compute_account_balances()
+        accounts = Account.objects.all()
+        serializer = AccountSerializer(accounts, many=True, context={"balances": balances})
+        return Response(serializer.data)
+
+    def post(self, request: Request) -> Response:
+        serializer = AccountWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        account = serializer.save()
+        balances = compute_account_balances()
+        return Response(
+            AccountSerializer(account, context={"balances": balances}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AccountDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, pk: int) -> Response:
+        account = get_object_or_404(Account, pk=pk)
+        balances = compute_account_balances()
+        return Response(AccountSerializer(account, context={"balances": balances}).data)
+
+    def patch(self, request: Request, pk: int) -> Response:
+        account = get_object_or_404(Account, pk=pk)
+        serializer = AccountWriteSerializer(account, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        account = serializer.save()
+        balances = compute_account_balances()
+        return Response(AccountSerializer(account, context={"balances": balances}).data)
+
+    def delete(self, request: Request, pk: int) -> Response:
+        account = get_object_or_404(Account, pk=pk)
+        try:
+            account.delete()
+        except ProtectedError:
+            return Response(
+                {"detail": "Cannot delete an account referenced by existing transactions."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Transactions & Linked FX Transfers
+# ---------------------------------------------------------------------------
+
+
+class TransactionPagination(LimitOffsetPagination):
+    default_limit = 50
+    max_limit = 200
+
+
+class TransactionListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        qs = Transaction.objects.select_related("from_account", "to_account", "goal").order_by(
+            "-date", "-id"
+        )
+
+        try:
+            date_from = _parse_iso_date(request.query_params.get("date_from"), "date_from")
+            date_to = _parse_iso_date(request.query_params.get("date_to"), "date_to")
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if date_from is not None:
+            qs = qs.filter(date__gte=date_from)
+        if date_to is not None:
+            qs = qs.filter(date__lte=date_to)
+
+        txn_type = request.query_params.get("transaction_type")
+        if txn_type:
+            qs = qs.filter(transaction_type=txn_type)
+
+        account_id = request.query_params.get("account_id")
+        if account_id:
+            qs = qs.filter(Q(from_account_id=account_id) | Q(to_account_id=account_id))
+
+        currency = request.query_params.get("currency")
+        if currency:
+            qs = qs.filter(currency=currency)
+
+        category = request.query_params.get("category")
+        if category:
+            qs = qs.filter(category=category)
+
+        goal_id = request.query_params.get("goal_id")
+        if goal_id:
+            qs = qs.filter(goal_id=goal_id)
+
+        transfer_id = request.query_params.get("transfer_id")
+        if transfer_id:
+            qs = qs.filter(transfer_id=transfer_id)
+
+        missing_fx = request.query_params.get("missing_fx")
+        if missing_fx is not None:
+            flag = missing_fx.strip().lower()
+            if flag == "true":
+                qs = qs.filter(currency=Currency.USD, fx_rate__isnull=True)
+            elif flag == "false":
+                qs = qs.exclude(currency=Currency.USD, fx_rate__isnull=True)
+
+        search = request.query_params.get("search")
+        if search:
+            qs = qs.filter(Q(description__icontains=search) | Q(category__icontains=search))
+
+        paginator = TransactionPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+
+        try:
+            ref_rate = resolve_live_fx_rate().rate
+        except FxRateUnavailableError:
+            ref_rate = ZERO
+
+        serializer = TransactionReadSerializer(
+            page,
+            many=True,
+            context={"reference_rate": ref_rate},
+        )
+        return paginator.get_paginated_response(serializer.data)
+
+    def post(self, request: Request) -> Response:
+        serializer = TransactionWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        fx_rate: Decimal | None = data.get("fx_rate")
+        if data["currency"] == Currency.USD and fx_rate is None:
+            try:
+                fx_rate = resolve_live_fx_rate().rate
+            except FxRateUnavailableError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        try:
+            txn = create_transaction(
+                txn_date=data["date"],
+                transaction_type=data["transaction_type"],
+                from_account=data.get("from_account"),
+                to_account=data.get("to_account"),
+                category=data.get("category", ""),
+                description=data.get("description", ""),
+                amount=data["amount"],
+                currency=data["currency"],
+                goal=data.get("goal"),
+                fx_rate=fx_rate,
+                transfer_id=data.get("transfer_id", ""),
+                auto_lock_fx=False,
+                validate_domain=True,
+            )
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+
+        ref_rate = fx_rate if fx_rate is not None else ZERO
+        if ref_rate == ZERO:
+            try:
+                ref_rate = resolve_live_fx_rate().rate
+            except FxRateUnavailableError:
+                ref_rate = ZERO
+
+        return Response(
+            TransactionReadSerializer(txn, context={"reference_rate": ref_rate}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class TransactionDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, pk: int) -> Response:
+        txn = get_object_or_404(
+            Transaction.objects.select_related("from_account", "to_account", "goal"),
+            pk=pk,
+        )
+        try:
+            ref_rate = resolve_live_fx_rate().rate
+        except FxRateUnavailableError:
+            ref_rate = ZERO
+        return Response(TransactionReadSerializer(txn, context={"reference_rate": ref_rate}).data)
+
+    def patch(self, request: Request, pk: int) -> Response:
+        txn = get_object_or_404(
+            Transaction.objects.select_related("from_account", "to_account", "goal"),
+            pk=pk,
+        )
+        serializer = TransactionWriteSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            txn = update_transaction(txn, serializer.validated_data)
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+
+        try:
+            ref_rate = resolve_live_fx_rate().rate
+        except FxRateUnavailableError:
+            ref_rate = ZERO
+        return Response(TransactionReadSerializer(txn, context={"reference_rate": ref_rate}).data)
+
+    def delete(self, request: Request, pk: int) -> Response:
+        txn = get_object_or_404(Transaction, pk=pk)
+        delete_linked = request.query_params.get("delete_linked", "").strip().lower() == "true"
+        with db_transaction.atomic():
+            if delete_linked and txn.transfer_id:
+                Transaction.objects.filter(transfer_id=txn.transfer_id).delete()
+            else:
+                txn.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class FxTransferCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        serializer = FxTransferCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            outgoing, incoming = create_fx_transfer_pair(
+                txn_date=data["date"],
+                from_account=data["from_account"],
+                to_account=data["to_account"],
+                from_amount=data["from_amount"],
+                to_amount=data["to_amount"],
+                fx_rate=data["fx_rate"],
+                description=data.get("description", ""),
+                goal=data.get("goal"),
+                transfer_id=data.get("transfer_id", ""),
+            )
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+
+        ctx = {"reference_rate": data["fx_rate"]}
+        return Response(
+            {
+                "transfer_id": outgoing.transfer_id,
+                "outgoing": TransactionReadSerializer(outgoing, context=ctx).data,
+                "incoming": TransactionReadSerializer(incoming, context=ctx).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class TransactionCategoriesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        expense_cats = sorted(
+            set(
+                Transaction.objects.filter(transaction_type=TransactionType.EXPENSE)
+                .exclude(category="")
+                .values_list("category", flat=True)
+            )
+        )
+        income_cats = sorted(
+            set(
+                Transaction.objects.filter(transaction_type=TransactionType.INCOME)
+                .exclude(category="")
+                .values_list("category", flat=True)
+            )
+        )
+        return Response({"expense": expense_cats, "income": income_cats})
+
+
+# ---------------------------------------------------------------------------
+# Goals
+# ---------------------------------------------------------------------------
+
+
+class GoalListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        try:
+            as_of = _parse_iso_date(request.query_params.get("as_of_date"), "as_of_date")
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            ref_rate = resolve_live_fx_rate().rate
+        except FxRateUnavailableError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        metrics = compute_goal_metrics(reference_rate=ref_rate, as_of_date=as_of)
+        return Response(GoalMetricsSerializer(metrics, many=True).data)
+
+    def post(self, request: Request) -> Response:
+        serializer = GoalWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        goal = serializer.save()
+
+        try:
+            ref_rate = resolve_live_fx_rate().rate
+        except FxRateUnavailableError:
+            ref_rate = ZERO
+
+        metrics = [
+            m for m in compute_goal_metrics(reference_rate=ref_rate) if m.goal_id == goal.id
+        ][0]
+        return Response(GoalMetricsSerializer(metrics).data, status=status.HTTP_201_CREATED)
+
+
+class GoalDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, pk: int) -> Response:
+        goal = get_object_or_404(Goal, pk=pk)
+        try:
+            ref_rate = resolve_live_fx_rate().rate
+        except FxRateUnavailableError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        metrics = [
+            m for m in compute_goal_metrics(reference_rate=ref_rate) if m.goal_id == goal.id
+        ][0]
+        return Response(GoalMetricsSerializer(metrics).data)
+
+    def patch(self, request: Request, pk: int) -> Response:
+        goal = get_object_or_404(Goal, pk=pk)
+        serializer = GoalWriteSerializer(goal, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        goal = serializer.save()
+
+        try:
+            ref_rate = resolve_live_fx_rate().rate
+        except FxRateUnavailableError:
+            ref_rate = ZERO
+
+        metrics = [
+            m for m in compute_goal_metrics(reference_rate=ref_rate) if m.goal_id == goal.id
+        ][0]
+        return Response(GoalMetricsSerializer(metrics).data)
+
+    def delete(self, request: Request, pk: int) -> Response:
+        goal = get_object_or_404(Goal, pk=pk)
+        try:
+            goal.delete()
+        except ProtectedError:
+            return Response(
+                {"detail": "Cannot delete a goal referenced by existing transactions."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------------------
+# Dashboard (3x3 Layout) & Health / Integrity & Settings
+# ---------------------------------------------------------------------------
+
+
+class DashboardView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        period = request.query_params.get("period", "this_month")
+        try:
+            custom_start = _parse_iso_date(request.query_params.get("start_date"), "start_date")
+            custom_end = _parse_iso_date(request.query_params.get("end_date"), "end_date")
+            as_of = _parse_iso_date(request.query_params.get("as_of_date"), "as_of_date")
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            fx_snapshot = resolve_live_fx_rate()
+        except FxRateUnavailableError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        try:
+            report = build_dashboard_report(
+                fx_snapshot=fx_snapshot,
+                period_preset=period,
+                as_of_date=as_of,
+                custom_start=custom_start,
+                custom_end=custom_end,
+            )
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        pos = report.current_position
+        return Response(
+            {
+                "period": {
+                    "preset": report.period_preset,
+                    "start_date": report.start_date.isoformat() if report.start_date else None,
+                    "end_date": report.end_date.isoformat() if report.end_date else None,
+                },
+                "fx": FxRateSnapshotSerializer(report.fx).data,
+                "health": {
+                    "status": report.health_status,
+                    "failing_check_count": report.failing_check_count,
+                    "missing_fx_usd_count": report.missing_fx_usd_count,
+                },
+                "current_position": {
+                    "cop_total": str(pos.cop_total),
+                    "usd_total": str(pos.usd_total),
+                    "usd_value_cop": str(pos.usd_value_cop),
+                    "net_worth_cop": str(pos.net_worth_cop),
+                    "cop_share_pct": str(report.cop_share_pct),
+                    "usd_share_pct": str(report.usd_share_pct),
+                    "available_cop": str(pos.available_cop),
+                    "net_worth_floor_cop": str(pos.net_worth_floor_cop),
+                    "buffer_cop": str(pos.buffer_cop),
+                    "floor_status": pos.floor_status,
+                    "reference_rate": str(pos.reference_rate),
+                },
+                "spending_by_category": CategoryBreakdownRowSerializer(
+                    report.spending_by_category, many=True
+                ).data,
+                "income_by_category": CategoryBreakdownRowSerializer(
+                    report.income_by_category, many=True
+                ).data,
+                "net_worth_evolution": MonthlyNetWorthPointSerializer(
+                    report.net_worth_evolution, many=True
+                ).data,
+                "monthly_overview": MonthlyOverviewRowSerializer(
+                    report.monthly_overview, many=True
+                ).data,
+                "period_cash_flow": PeriodCashFlowSerializer(report.period_cash_flow).data,
+                "active_goals": GoalMetricsSerializer(report.active_goals, many=True).data,
+            }
+        )
+
+
+class HealthView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        try:
+            fx_snapshot = resolve_live_fx_rate()
+        except FxRateUnavailableError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        report = run_integrity_checks(reference_rate=fx_snapshot.rate)
+        return Response(HealthReportSerializer(report).data)
+
+
+class FinanceSettingsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        settings_obj = FinanceSettings.get_solo()
+        return Response(FinanceSettingsSerializer(settings_obj).data)
+
+    def patch(self, request: Request) -> Response:
+        settings_obj = FinanceSettings.get_solo()
+        serializer = FinanceSettingsSerializer(settings_obj, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

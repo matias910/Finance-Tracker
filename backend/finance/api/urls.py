@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from django.urls import path
+
+from finance.api.views import (
+    AccountDetailView,
+    AccountListCreateView,
+    CsrfBootstrapView,
+    DashboardView,
+    FinanceSettingsView,
+    FxCurrentView,
+    FxOverrideView,
+    FxRefreshView,
+    FxTransferCreateView,
+    GoalDetailView,
+    GoalListCreateView,
+    HealthView,
+    LoginView,
+    LogoutView,
+    MeView,
+    TransactionCategoriesView,
+    TransactionDetailView,
+    TransactionListCreateView,
+)
+
+urlpatterns = [
+    # Auth
+    path("auth/csrf/", CsrfBootstrapView.as_view(), name="api-auth-csrf"),
+    path("auth/login/", LoginView.as_view(), name="api-auth-login"),
+    path("auth/logout/", LogoutView.as_view(), name="api-auth-logout"),
+    path("auth/me/", MeView.as_view(), name="api-auth-me"),
+    # FX
+    path("fx/current/", FxCurrentView.as_view(), name="api-fx-current"),
+    path("fx/refresh/", FxRefreshView.as_view(), name="api-fx-refresh"),
+    path("fx/override/", FxOverrideView.as_view(), name="api-fx-override"),
+    # Accounts
+    path("accounts/", AccountListCreateView.as_view(), name="api-account-list"),
+    path("accounts/<int:pk>/", AccountDetailView.as_view(), name="api-account-detail"),
+    # Transactions
+    path("transactions/", TransactionListCreateView.as_view(), name="api-transaction-list"),
+    path(
+        "transactions/fx-transfer/",
+        FxTransferCreateView.as_view(),
+        name="api-transaction-fx-transfer",
+    ),
+    path(
+        "transactions/categories/",
+        TransactionCategoriesView.as_view(),
+        name="api-transaction-categories",
+    ),
+    path(
+        "transactions/<int:pk>/",
+        TransactionDetailView.as_view(),
+        name="api-transaction-detail",
+    ),
+    # Goals
+    path("goals/", GoalListCreateView.as_view(), name="api-goal-list"),
+    path("goals/<int:pk>/", GoalDetailView.as_view(), name="api-goal-detail"),
+    # Dashboard, Health & Settings
+    path("dashboard/", DashboardView.as_view(), name="api-dashboard"),
+    path("health/", HealthView.as_view(), name="api-health"),
+    path("settings/", FinanceSettingsView.as_view(), name="api-settings"),
+]

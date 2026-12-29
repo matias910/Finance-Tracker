@@ -93,6 +93,7 @@ class FxRate(models.Model):
     observed_at = models.DateTimeField(db_index=True)
     source = models.CharField(max_length=32, choices=FxRateSource.choices)
     is_manual_override = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
