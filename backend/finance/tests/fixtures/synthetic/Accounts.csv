@@ -1,0 +1,5 @@
+Account,Type,Currency,Opening Balance,Current Balance,Available?,Net Worth
+Checking,Bank,COP,"$1,000,000","$1,100,000",Yes,Yes
+Goal Vault,Savings,COP,$0,"$300,000",No,Yes
+USD Wallet,Savings,USD,$100.00,$250.50,No,Yes
+Receivable,Receivable,COP,$0,$0,No,Yes

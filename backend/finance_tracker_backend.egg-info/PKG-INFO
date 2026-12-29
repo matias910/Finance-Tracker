@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: finance-tracker-backend
+Version: 0.1.0
+Summary: Authoritative accounting backend for Finance Tracker
+Requires-Python: <3.14,>=3.13
+Requires-Dist: Django<5.3,>=5.1
+Requires-Dist: djangorestframework<3.17,>=3.15
+Requires-Dist: django-environ<0.13,>=0.11
+Requires-Dist: psycopg[binary]<3.4,>=3.2
+Provides-Extra: dev
+Requires-Dist: pytest<9.0,>=8.3; extra == "dev"
+Requires-Dist: pytest-django<5.0,>=4.9; extra == "dev"
+Requires-Dist: ruff<1.0,>=0.8; extra == "dev"

@@ -1,0 +1,10 @@
+Date,Type,From Account,To Account,Category,Description,Amount,Currency,Goal,Month,Transaction FX Rate,COP Equivalent,Transfer ID
+2026/12/01,Income,,Checking,Salary,Synthetic paycheck,"$600,000",COP,,December 2026,,600000,
+2026/12/02,Expense,Checking,,Food,Synthetic lunch,"$100,000",COP,,December 2026,,100000,
+2026/12/03,Transfer,Checking,Goal Vault,Transfer,Save for trip,"$300,000",COP,Trip Fund ,December 2026,,300000,
+2026/12/04,Transfer,Checking,,Transfer,Convert to USD,"$400,000",COP,,December 2026,4000,400000,FX-SYN-1
+2026/12/04,Transfer,,USD Wallet,Transfer,Receive USD,$100.00,USD,,December 2026,4000,400000,FX-SYN-1
+2026/12/05,Income,,USD Wallet,Salary,Synthetic freelance,$50.50,USD,,December 2026,,202000,
+2026/12/06,Lend,Checking,Receivable,Lend Money,Friend loan,"$50,000",COP,,December 2026,,50000,
+2026/12/07,Return,Receivable,Checking,Money Returned,Friend repay,"$50,000",COP,,December 2026,,50000,
+2026/12/08,Income,,Checking,Gifts,Bonus,"$300,000",COP,,December 2026,,300000,

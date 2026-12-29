@@ -1,0 +1,274 @@
+from __future__ import annotations
+
+from decimal import Decimal
+
+from django.db import models
+from django.db.models import CheckConstraint, Q
+
+
+class Currency(models.TextChoices):
+    COP = "COP", "COP"
+    USD = "USD", "USD"
+
+
+class AccountType(models.TextChoices):
+    BANK = "Bank", "Bank"
+    SAVINGS = "Savings", "Savings"
+    CDT = "CDT", "CDT"
+    CASH = "Cash", "Cash"
+    RECEIVABLE = "Receivable", "Receivable"
+    CREDIT_CARD = "Credit Card", "Credit Card"
+    LIABILITY = "Liability", "Liability"
+
+
+class TransactionType(models.TextChoices):
+    EXPENSE = "Expense", "Expense"
+    INCOME = "Income", "Income"
+    TRANSFER = "Transfer", "Transfer"
+    LEND = "Lend", "Lend"
+    RETURN = "Return", "Return"
+
+
+class FxRateSource(models.TextChoices):
+    MANUAL = "manual", "Manual"
+    CSV_BASELINE = "csv_baseline", "CSV Baseline"
+    OPEN_ER_API = "open_er_api", "Open ER API"
+    DATOS_GOV_TRM = "datos_gov_trm", "Colombia TRM (datos.gov.co)"
+
+
+class ImportRowStatus(models.TextChoices):
+    ACCEPTED = "accepted", "Accepted"
+    REJECTED = "rejected", "Rejected"
+    SKIPPED = "skipped", "Skipped"
+    WARNING = "warning", "Warning"
+
+
+class Account(models.Model):
+    name = models.CharField(max_length=120, unique=True)
+    account_type = models.CharField(max_length=32, choices=AccountType.choices)
+    currency = models.CharField(max_length=3, choices=Currency.choices)
+    opening_balance = models.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        default=Decimal("0.00"),
+    )
+    is_available = models.BooleanField(default=False)
+    include_in_net_worth = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    display_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["display_order", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.currency})"
+
+
+class Goal(models.Model):
+    name = models.CharField(max_length=120, unique=True)
+    target_amount = models.DecimalField(max_digits=18, decimal_places=2)
+    currency = models.CharField(max_length=3, choices=Currency.choices)
+    deadline = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["deadline", "id"]
+        constraints = [
+            CheckConstraint(
+                condition=Q(target_amount__gt=Decimal("0.00")),
+                name="goal_target_amount_positive",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.currency})"
+
+
+class FxRate(models.Model):
+    pair = models.CharField(max_length=16, default="USD/COP", db_index=True)
+    rate = models.DecimalField(max_digits=18, decimal_places=6)
+    observed_at = models.DateTimeField(db_index=True)
+    source = models.CharField(max_length=32, choices=FxRateSource.choices)
+    is_manual_override = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-observed_at", "-id"]
+        constraints = [
+            CheckConstraint(
+                condition=Q(rate__gt=Decimal("0")),
+                name="fx_rate_positive",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.pair} @ {self.rate} ({self.source})"
+
+
+class ImportBatch(models.Model):
+    source_name = models.CharField(max_length=255)
+    imported_at = models.DateTimeField(auto_now_add=True)
+    dry_run = models.BooleanField(default=False)
+    reference_fx_rate = models.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+    rows_read = models.PositiveIntegerField(default=0)
+    rows_accepted = models.PositiveIntegerField(default=0)
+    rows_rejected = models.PositiveIntegerField(default=0)
+    rows_skipped = models.PositiveIntegerField(default=0)
+    warning_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-imported_at", "-id"]
+
+    def __str__(self) -> str:
+        mode = "dry-run" if self.dry_run else "commit"
+        return f"ImportBatch #{self.pk} ({mode})"
+
+
+class ImportRowLog(models.Model):
+    batch = models.ForeignKey(
+        ImportBatch,
+        on_delete=models.CASCADE,
+        related_name="row_logs",
+    )
+    source_file = models.CharField(max_length=255)
+    row_number = models.PositiveIntegerField()
+    status = models.CharField(max_length=16, choices=ImportRowStatus.choices)
+    message = models.TextField(blank=True)
+    raw_payload = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"{self.source_file}:{self.row_number} [{self.status}]"
+
+
+class Transaction(models.Model):
+    date = models.DateField(db_index=True)
+    transaction_type = models.CharField(
+        max_length=16,
+        choices=TransactionType.choices,
+        db_index=True,
+    )
+    from_account = models.ForeignKey(
+        Account,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="outgoing_transactions",
+    )
+    to_account = models.ForeignKey(
+        Account,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="incoming_transactions",
+    )
+    category = models.CharField(max_length=120, blank=True)
+    description = models.CharField(max_length=255, blank=True)
+    amount = models.DecimalField(max_digits=18, decimal_places=2)
+    currency = models.CharField(max_length=3, choices=Currency.choices)
+    goal = models.ForeignKey(
+        Goal,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="transactions",
+    )
+    fx_rate = models.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+    transfer_id = models.CharField(max_length=64, blank=True, db_index=True)
+    source_row_key = models.CharField(
+        max_length=128,
+        unique=True,
+        null=True,
+        blank=True,
+    )
+    import_batch = models.ForeignKey(
+        ImportBatch,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transactions",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["date", "id"]
+        constraints = [
+            CheckConstraint(
+                condition=Q(amount__gt=Decimal("0.00")),
+                name="txn_amount_positive",
+            ),
+            CheckConstraint(
+                condition=Q(fx_rate__isnull=True) | Q(fx_rate__gt=Decimal("0")),
+                name="txn_fx_rate_positive_or_null",
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(
+                        transaction_type=TransactionType.EXPENSE,
+                        from_account__isnull=False,
+                        to_account__isnull=True,
+                    )
+                    | Q(
+                        transaction_type=TransactionType.INCOME,
+                        from_account__isnull=True,
+                        to_account__isnull=False,
+                    )
+                    | Q(
+                        transaction_type__in=[TransactionType.LEND, TransactionType.RETURN],
+                        from_account__isnull=False,
+                        to_account__isnull=False,
+                    )
+                    | Q(
+                        transaction_type=TransactionType.TRANSFER,
+                        from_account__isnull=False,
+                        to_account__isnull=False,
+                    )
+                    | (
+                        Q(transaction_type=TransactionType.TRANSFER)
+                        & ~Q(transfer_id="")
+                        & (
+                            Q(from_account__isnull=False, to_account__isnull=True)
+                            | Q(from_account__isnull=True, to_account__isnull=False)
+                        )
+                    )
+                ),
+                name="txn_valid_account_sides_for_type",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Txn #{self.pk} {self.date} {self.transaction_type}"
+
+
+class FinanceSettings(models.Model):
+    net_worth_floor_cop = models.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        default=Decimal("10000000.00"),
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Finance settings"
+        verbose_name_plural = "Finance settings"
+
+    @classmethod
+    def get_solo(cls) -> FinanceSettings:
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
