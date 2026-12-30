@@ -329,9 +329,29 @@ def test_goals_dashboard_3x3_and_settings_endpoints(auth_client, seeded_fx) -> N
     assert Decimal(dash["period_cash_flow"]["income_cop"]) == Decimal("3000000.00")
     assert Decimal(dash["period_cash_flow"]["expenses_cop"]) == Decimal("500000.00")
     assert Decimal(dash["period_cash_flow"]["period_savings_cop"]) == Decimal("2500000.00")
+    assert Decimal(dash["period_cash_flow"]["saved_share_pct"]) == Decimal("83.33")
+    assert Decimal(dash["period_cash_flow"]["spent_share_pct"]) == Decimal("16.67")
+    assert dash["overview_granularity"] == "monthly"
     assert len(dash["active_goals"]) == 1
     assert len(dash["net_worth_evolution"]) == 1
     assert len(dash["monthly_overview"]) == 1
+
+    # Overview granularities: weekly, quarterly, yearly + invalid 400
+    for gran in ("weekly", "quarterly", "yearly"):
+        g_resp = auth_client.get(f"/api/dashboard/?period=all_time&overview_granularity={gran}")
+        assert g_resp.status_code == 200
+        g_body = g_resp.json()
+        assert g_body["overview_granularity"] == gran
+        assert len(g_body["monthly_overview"]) >= 1
+        assert sum(Decimal(r["income_cop"]) for r in g_body["monthly_overview"]) == Decimal(
+            "3000000.00"
+        )
+        assert sum(Decimal(r["expenses_cop"]) for r in g_body["monthly_overview"]) == Decimal(
+            "500000.00"
+        )
+
+    bad_gran = auth_client.get("/api/dashboard/?overview_granularity=decade")
+    assert bad_gran.status_code == 400
 
     # Invalid custom range returns 400
     bad_dash = auth_client.get(

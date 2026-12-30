@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  clampPctForCss,
+  formatCop,
+  formatFxRate,
+  formatMoney,
+  formatPct,
+  formatUsd,
+  isNegativeMoney,
+  isZeroMoney,
+} from "../money";
+
+describe("string-only money formatters", () => {
+  it("formats large COP strings without floating-point precision loss", () => {
+    expect(formatCop("12345678901234567.00")).toBe("$12,345,678,901,234,567");
+    expect(formatCop("13121995.49")).toBe("$13,121,995");
+    expect(formatCop("13121995.50")).toBe("$13,121,996");
+    expect(formatCop("-75000.00")).toBe("-$75,000");
+    expect(formatCop("-0.00")).toBe("$0");
+  });
+
+  it("formats USD and native currencies with 2 decimals", () => {
+    expect(formatUsd("2294.50")).toBe("$2,294.50");
+    expect(formatMoney("250.50", "USD")).toBe("US$250.50");
+    expect(formatMoney("500000.00", "COP")).toBe("$500,000");
+  });
+
+  it("detects zero and negative money strings accurately", () => {
+    expect(isZeroMoney("0.00")).toBe(true);
+    expect(isZeroMoney("-0.00")).toBe(true);
+    expect(isZeroMoney("0.01")).toBe(false);
+    expect(isNegativeMoney("-10.00")).toBe(true);
+    expect(isNegativeMoney("-0.00")).toBe(false);
+    expect(isNegativeMoney("10.00")).toBe(false);
+  });
+
+  it("formats FX rates and percentages cleanly", () => {
+    expect(formatFxRate("3500.000000")).toBe("3,500.00");
+    expect(formatFxRate("3431.521750")).toBe("3,431.52175");
+    expect(formatPct("78.19", 2)).toBe("78.19%");
+    expect(clampPctForCss("125.00")).toBe("100%");
+    expect(clampPctForCss("-5.00")).toBe("0%");
+    expect(clampPctForCss("42.50")).toBe("42.50%");
+  });
+});

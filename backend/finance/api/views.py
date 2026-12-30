@@ -553,6 +553,7 @@ class DashboardView(APIView):
 
     def get(self, request: Request) -> Response:
         period = request.query_params.get("period", "this_month")
+        overview_granularity = request.query_params.get("overview_granularity", "monthly")
         try:
             custom_start = _parse_iso_date(request.query_params.get("start_date"), "start_date")
             custom_end = _parse_iso_date(request.query_params.get("end_date"), "end_date")
@@ -572,6 +573,7 @@ class DashboardView(APIView):
                 as_of_date=as_of,
                 custom_start=custom_start,
                 custom_end=custom_end,
+                overview_granularity=overview_granularity,
             )
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -612,6 +614,7 @@ class DashboardView(APIView):
                 "net_worth_evolution": MonthlyNetWorthPointSerializer(
                     report.net_worth_evolution, many=True
                 ).data,
+                "overview_granularity": report.overview_granularity,
                 "monthly_overview": MonthlyOverviewRowSerializer(
                     report.monthly_overview, many=True
                 ).data,

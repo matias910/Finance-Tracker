@@ -3,7 +3,7 @@ from __future__ import annotations
 import calendar
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.utils import timezone
@@ -28,6 +28,8 @@ class PeriodCashFlow:
     expenses_cop: Decimal
     period_savings_cop: Decimal
     savings_rate_pct: Decimal
+    saved_share_pct: Decimal
+    spent_share_pct: Decimal
     transaction_count: int
 
 
@@ -61,6 +63,7 @@ class DashboardReport:
     spending_by_category: list[CategoryBreakdownRow]
     income_by_category: list[CategoryBreakdownRow]
     net_worth_evolution: list[MonthlyNetWorthPoint]
+    overview_granularity: str
     monthly_overview: list[MonthlyOverviewRow]
     period_cash_flow: PeriodCashFlow
     active_goals: list[GoalMetrics]
@@ -133,6 +136,16 @@ def compute_period_cash_flow(
     else:
         savings_rate_pct = ZERO
 
+    if income_cop <= ZERO and expenses_cop <= ZERO:
+        saved_share_pct = ZERO
+        spent_share_pct = ZERO
+    elif income_cop <= ZERO or period_savings <= ZERO:
+        saved_share_pct = ZERO
+        spent_share_pct = HUNDRED
+    else:
+        saved_share_pct = round_half_up((period_savings / income_cop) * HUNDRED, places=2)
+        spent_share_pct = round_half_up(HUNDRED - saved_share_pct, places=2)
+
     return PeriodCashFlow(
         start_date=start_date,
         end_date=end_date,
@@ -140,6 +153,8 @@ def compute_period_cash_flow(
         expenses_cop=expenses_cop,
         period_savings_cop=period_savings,
         savings_rate_pct=savings_rate_pct,
+        saved_share_pct=saved_share_pct,
+        spent_share_pct=spent_share_pct,
         transaction_count=len(txns),
     )
 
@@ -176,11 +191,117 @@ def compute_category_breakdown(
     return rows
 
 
-def compute_monthly_overview(reference_rate: Decimal) -> list[MonthlyOverviewRow]:
-    """Compute monthly Income and Expenses totals across all months present in the ledger."""
+SUPPORTED_OVERVIEW_GRANULARITIES = ("weekly", "monthly", "quarterly", "yearly")
+
+
+def compute_monthly_overview(
+    reference_rate: Decimal,
+    *,
+    granularity: str = "monthly",
+) -> list[MonthlyOverviewRow]:
+    """Compute Income and Expenses totals bucketed by weekly, monthly, quarterly, or yearly."""
+    normalized = granularity.strip().lower()
+    if normalized not in SUPPORTED_OVERVIEW_GRANULARITIES:
+        raise ValueError(
+            f"Unsupported overview_granularity: {granularity}. "
+            f"Expected one of: {', '.join(SUPPORTED_OVERVIEW_GRANULARITIES)}."
+        )
+
     txns = list(Transaction.objects.order_by("date", "id"))
     if not txns:
         return []
+
+    first_date = txns[0].date
+    last_date = txns[-1].date
+
+    if normalized == "weekly":
+        week_income: dict[date, Decimal] = defaultdict(lambda: ZERO)
+        week_expenses: dict[date, Decimal] = defaultdict(lambda: ZERO)
+        for txn in txns:
+            week_start = txn.date - timedelta(days=txn.date.weekday())
+            if txn.transaction_type == TransactionType.INCOME:
+                week_income[week_start] += resolve_cop_equivalent(txn, reference_rate)
+            elif txn.transaction_type == TransactionType.EXPENSE:
+                week_expenses[week_start] += resolve_cop_equivalent(txn, reference_rate)
+
+        rows: list[MonthlyOverviewRow] = []
+        cursor = first_date - timedelta(days=first_date.weekday())
+        end_cursor = last_date - timedelta(days=last_date.weekday())
+        while cursor <= end_cursor:
+            p_end = cursor + timedelta(days=6)
+            iso = cursor.isocalendar()
+            rows.append(
+                MonthlyOverviewRow(
+                    year=iso.year,
+                    month=iso.week,
+                    label=cursor.strftime("%b %d"),
+                    period_start=cursor,
+                    period_end=p_end,
+                    income_cop=week_income[cursor],
+                    expenses_cop=week_expenses[cursor],
+                )
+            )
+            cursor += timedelta(days=7)
+        return rows
+
+    if normalized == "quarterly":
+        q_income: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
+        q_expenses: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
+        for txn in txns:
+            q_num = (txn.date.month - 1) // 3 + 1
+            key = (txn.date.year, q_num)
+            if txn.transaction_type == TransactionType.INCOME:
+                q_income[key] += resolve_cop_equivalent(txn, reference_rate)
+            elif txn.transaction_type == TransactionType.EXPENSE:
+                q_expenses[key] += resolve_cop_equivalent(txn, reference_rate)
+
+        rows = []
+        year, q_num = first_date.year, (first_date.month - 1) // 3 + 1
+        end_year, end_q = last_date.year, (last_date.month - 1) // 3 + 1
+        while (year, q_num) <= (end_year, end_q):
+            start_month = (q_num - 1) * 3 + 1
+            end_month = q_num * 3
+            last_day = calendar.monthrange(year, end_month)[1]
+            key = (year, q_num)
+            rows.append(
+                MonthlyOverviewRow(
+                    year=year,
+                    month=q_num,
+                    label=f"Q{q_num} {year}",
+                    period_start=date(year, start_month, 1),
+                    period_end=date(year, end_month, last_day),
+                    income_cop=q_income[key],
+                    expenses_cop=q_expenses[key],
+                )
+            )
+            if q_num == 4:
+                year += 1
+                q_num = 1
+            else:
+                q_num += 1
+        return rows
+
+    if normalized == "yearly":
+        y_income: dict[int, Decimal] = defaultdict(lambda: ZERO)
+        y_expenses: dict[int, Decimal] = defaultdict(lambda: ZERO)
+        for txn in txns:
+            if txn.transaction_type == TransactionType.INCOME:
+                y_income[txn.date.year] += resolve_cop_equivalent(txn, reference_rate)
+            elif txn.transaction_type == TransactionType.EXPENSE:
+                y_expenses[txn.date.year] += resolve_cop_equivalent(txn, reference_rate)
+
+        return [
+            MonthlyOverviewRow(
+                year=y,
+                month=1,
+                label=str(y),
+                period_start=date(y, 1, 1),
+                period_end=date(y, 12, 31),
+                income_cop=y_income[y],
+                expenses_cop=y_expenses[y],
+            )
+            for y in range(first_date.year, last_date.year + 1)
+        ]
 
     monthly_income: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
     monthly_expenses: dict[tuple[int, int], Decimal] = defaultdict(lambda: ZERO)
@@ -192,10 +313,7 @@ def compute_monthly_overview(reference_rate: Decimal) -> list[MonthlyOverviewRow
         elif txn.transaction_type == TransactionType.EXPENSE:
             monthly_expenses[key] += resolve_cop_equivalent(txn, reference_rate)
 
-    first_date = txns[0].date
-    last_date = txns[-1].date
-
-    rows: list[MonthlyOverviewRow] = []
+    rows = []
     year, month = first_date.year, first_date.month
     while (year, month) <= (last_date.year, last_date.month):
         last_day = calendar.monthrange(year, month)[1]
@@ -229,6 +347,7 @@ def build_dashboard_report(
     as_of_date: date | None = None,
     custom_start: date | None = None,
     custom_end: date | None = None,
+    overview_granularity: str = "monthly",
 ) -> DashboardReport:
     """Assemble the complete 3x3 Dashboard payload from authoritative domain services."""
     from finance.services.integrity import run_integrity_checks
@@ -265,8 +384,12 @@ def build_dashboard_report(
         start_date=start_date,
         end_date=end_date,
     )
+    normalized_granularity = overview_granularity.strip().lower()
     net_worth_evolution = compute_net_worth_evolution(reference_rate=ref_rate)
-    monthly_overview = compute_monthly_overview(reference_rate=ref_rate)
+    monthly_overview = compute_monthly_overview(
+        reference_rate=ref_rate,
+        granularity=normalized_granularity,
+    )
     period_cash_flow = compute_period_cash_flow(
         reference_rate=ref_rate,
         start_date=start_date,
@@ -291,6 +414,7 @@ def build_dashboard_report(
         spending_by_category=spending_by_category,
         income_by_category=income_by_category,
         net_worth_evolution=net_worth_evolution,
+        overview_granularity=normalized_granularity,
         monthly_overview=monthly_overview,
         period_cash_flow=period_cash_flow,
         active_goals=active_goals,

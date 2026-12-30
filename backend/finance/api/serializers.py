@@ -317,6 +317,12 @@ class PeriodCashFlowSerializer(serializers.Serializer):
     savings_rate_pct = serializers.DecimalField(
         max_digits=8, decimal_places=2, coerce_to_string=True
     )
+    saved_share_pct = serializers.DecimalField(
+        max_digits=8, decimal_places=2, coerce_to_string=True
+    )
+    spent_share_pct = serializers.DecimalField(
+        max_digits=8, decimal_places=2, coerce_to_string=True
+    )
     transaction_count = serializers.IntegerField()
 
 
