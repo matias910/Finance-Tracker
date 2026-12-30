@@ -100,18 +100,18 @@ export function CategoryBreakdownChart({
                     if (!active || !payload?.length) return null;
                     const item = payload[0].payload as DonutDatum;
                     return (
-                      <div className="rounded-2xl border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
+                      <div className="rounded-2xl border border-hairline-strong bg-surface/90 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-md">
                         <div className="flex items-center gap-1.5 font-medium text-ink">
                           <span
-                            className="h-2 w-2 rounded-full"
+                            className="h-2 w-2 shrink-0 rounded-full"
                             style={{ backgroundColor: item.color }}
                           />
-                          {item.category}
+                          <span>{item.category}</span>
                         </div>
-                        <div className="mt-1 font-semibold text-ink tabular-nums">
+                        <div className="mt-1 text-sm font-semibold text-ink tabular-nums">
                           {fmt.cop(item.amount_cop)}
                         </div>
-                        <div className="text-[10px] text-muted tabular-nums">
+                        <div className="mt-0.5 text-[10px] text-muted tabular-nums">
                           {fmt.pct(item.pct, 2)} of total
                         </div>
                       </div>

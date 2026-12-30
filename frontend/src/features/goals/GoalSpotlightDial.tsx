@@ -1,3 +1,4 @@
+import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
 import { useFormatters } from "../../lib/appSettings";
 import { GOAL_COLOR_MAP, type GoalColorTokens } from "../../lib/goalCustomization";
 import { useT } from "../../lib/i18n";
@@ -140,7 +141,7 @@ export function GoalSpotlightDial({ goal, color }: GoalSpotlightDialProps) {
           data-testid="spotlight-dial-progress"
           className="mt-1 px-4 text-2xl font-semibold tracking-tight text-ink tabular-nums sm:text-[28px]"
         >
-          {fmt.money(goal.progress, goal.currency)}
+          <MoneyDisplay value={fmt.money(goal.progress, goal.currency)} />
         </div>
         <div className="mt-1 text-xs text-muted tabular-nums">
           {t("goal.of")}{" "}

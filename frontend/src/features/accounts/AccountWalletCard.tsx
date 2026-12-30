@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { Collapsible } from "../../components/motion";
+import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
 import { getAccountCardStyle, type AccountCardStyle } from "../../lib/accountCardStyles";
 import type { useFormatters } from "../../lib/appSettings";
 import type { TranslationKey } from "../../lib/i18n";
@@ -243,7 +244,7 @@ export function WalletGalleryCard({
       {/* Middle row: Live Balance + quiet Credit Card accent */}
       <div className="relative z-10 my-4 flex items-baseline justify-between gap-2">
         <div className={`text-2xl font-semibold tracking-tight tabular-nums ${style.balanceClass}`}>
-          {fmt.money(account.current_balance, account.currency)}
+          <MoneyDisplay value={fmt.money(account.current_balance, account.currency)} />
         </div>
         {style.archetype === "credit" && (
           <span
@@ -392,7 +393,7 @@ export function WalletStackCard({
           <span
             className={`text-[15px] font-semibold tracking-tight tabular-nums ${style.balanceClass}`}
           >
-            {fmt.money(account.current_balance, account.currency)}
+            <MoneyDisplay value={fmt.money(account.current_balance, account.currency)} />
           </span>
           <ChevronDown
             aria-hidden="true"
@@ -550,7 +551,7 @@ export function ObligationSlip({
         <div
           className={`shrink-0 text-right text-base font-semibold tabular-nums ${style.balanceClass}`}
         >
-          {fmt.money(account.current_balance, account.currency)}
+          <MoneyDisplay value={fmt.money(account.current_balance, account.currency)} />
         </div>
       </div>
 

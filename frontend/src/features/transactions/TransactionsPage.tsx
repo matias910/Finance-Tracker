@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { Collapsible, ModalPortal, useAnimatedPresence } from "../../components/motion";
+import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
 import { api } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getCategoryIconBadge } from "../../lib/categoryIcons";
@@ -26,6 +27,18 @@ import { FxTransferModal } from "./FxTransferModal";
 import { TransactionFormModal } from "./TransactionFormModal";
 
 const PAGE_SIZE = 50;
+
+const VALID_TXN_TYPES = new Set(["Expense", "Income", "Transfer", "Lend", "Return"]);
+const VALID_CURRENCIES = new Set(["COP", "USD"]);
+
+function readValidTypeParam(raw: string | null): string {
+  return raw && VALID_TXN_TYPES.has(raw) ? raw : "";
+}
+
+function readValidCurrencyParam(raw: string | null): string {
+  const upper = raw?.toUpperCase() ?? "";
+  return VALID_CURRENCIES.has(upper) ? upper : "";
+}
 
 const TYPE_BADGE: Record<string, string> = {
   Income: "bg-positive-soft text-positive",
@@ -59,15 +72,37 @@ export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [search, setSearch] = useState("");
-  const [txnType, setTxnType] = useState("");
+  const [txnType, setTxnType] = useState(() => readValidTypeParam(searchParams.get("type")));
+  const [category, setCategory] = useState(() => searchParams.get("category")?.trim() ?? "");
   const [accountId, setAccountId] = useState("");
-  const [currency, setCurrency] = useState("");
+  const [currency, setCurrency] = useState(() =>
+    readValidCurrencyParam(searchParams.get("currency")),
+  );
   const [goalId, setGoalId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [missingFx, setMissingFx] = useState(searchParams.get("missing_fx") === "true");
   const [filtersOpen, setFiltersOpen] = useState(searchParams.get("missing_fx") === "true");
   const [offset, setOffset] = useState(0);
+
+  const syncUrlParams = (overrides: {
+    type?: string;
+    category?: string;
+    currency?: string;
+    missingFx?: boolean;
+  }) => {
+    const nextType = overrides.type !== undefined ? overrides.type : txnType;
+    const nextCategory = overrides.category !== undefined ? overrides.category : category;
+    const nextCurrency = overrides.currency !== undefined ? overrides.currency : currency;
+    const nextMissingFx = overrides.missingFx !== undefined ? overrides.missingFx : missingFx;
+
+    const next = new URLSearchParams();
+    if (nextCategory) next.set("category", nextCategory);
+    if (nextType) next.set("type", nextType);
+    if (nextCurrency) next.set("currency", nextCurrency);
+    if (nextMissingFx) next.set("missing_fx", "true");
+    setSearchParams(next, { replace: true });
+  };
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingTxn, setEditingTxn] = useState<Transaction | null>(null);
@@ -85,6 +120,7 @@ export function TransactionsPage() {
 
   const activeFilterCount = [
     txnType,
+    category,
     accountId,
     currency,
     goalId,
@@ -98,6 +134,7 @@ export function TransactionsPage() {
     offset,
     ...(search.trim() ? { search: search.trim() } : {}),
     ...(txnType ? { transaction_type: txnType } : {}),
+    ...(category ? { category } : {}),
     ...(accountId ? { account_id: accountId } : {}),
     ...(currency ? { currency } : {}),
     ...(goalId ? { goal_id: goalId } : {}),
@@ -159,6 +196,7 @@ export function TransactionsPage() {
   const resetFilters = () => {
     setSearch("");
     setTxnType("");
+    setCategory("");
     setAccountId("");
     setCurrency("");
     setGoalId("");
@@ -166,7 +204,37 @@ export function TransactionsPage() {
     setDateTo("");
     setMissingFx(false);
     setOffset(0);
-    setSearchParams({});
+    setSearchParams({}, { replace: true });
+  };
+
+  const isAllChipActive =
+    !txnType &&
+    !currency &&
+    !category &&
+    !accountId &&
+    !goalId &&
+    !dateFrom &&
+    !dateTo &&
+    !missingFx;
+
+  const handleQuickTypeToggle = (targetType: "Expense" | "Income" | "Transfer") => {
+    const nextType = txnType === targetType ? "" : targetType;
+    setTxnType(nextType);
+    setOffset(0);
+    syncUrlParams({ type: nextType });
+  };
+
+  const handleQuickUsdToggle = () => {
+    const nextCurrency = currency === "USD" ? "" : "USD";
+    setCurrency(nextCurrency);
+    setOffset(0);
+    syncUrlParams({ currency: nextCurrency });
+  };
+
+  const handleClearCategory = () => {
+    setCategory("");
+    setOffset(0);
+    syncUrlParams({ category: "" });
   };
 
   const data = txnsQuery.data;
@@ -276,6 +344,78 @@ export function TransactionsPage() {
           </button>
         </div>
 
+        {/* One-Tap Quick Filter Chips (synchronized with Filter Drawer & URL) */}
+        <div
+          role="group"
+          aria-label="Quick transaction filters"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+        >
+          <button
+            type="button"
+            aria-pressed={isAllChipActive}
+            onClick={resetFilters}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+              isAllChipActive
+                ? "bg-accent-soft text-accent"
+                : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
+            }`}
+          >
+            {t("txn.chip.all")}
+          </button>
+
+          {(
+            [
+              { type: "Expense", key: "txn.chip.expenses" },
+              { type: "Income", key: "txn.chip.income" },
+              { type: "Transfer", key: "txn.chip.transfers" },
+            ] as const
+          ).map(({ type, key }) => {
+            const active = txnType === type;
+            return (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleQuickTypeToggle(type)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+                  active
+                    ? "bg-accent-soft text-accent"
+                    : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
+                }`}
+              >
+                {t(key)}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            aria-pressed={currency === "USD"}
+            onClick={handleQuickUsdToggle}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+              currency === "USD"
+                ? "bg-info-soft text-info"
+                : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
+            }`}
+          >
+            {t("txn.chip.usd")}
+          </button>
+
+          {category && (
+            <button
+              type="button"
+              onClick={handleClearCategory}
+              aria-label={`Clear category filter ${category}`}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-medium text-accent transition hover:opacity-85 active:scale-[0.97]"
+            >
+              <span>
+                {t("txn.categoryFilter")}: {category}
+              </span>
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+
         {/* Collapsible Filter Drawer */}
         <Collapsible open={filtersOpen}>
           <div className="grid grid-cols-1 gap-2.5 rounded-3xl bg-surface p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
@@ -283,8 +423,10 @@ export function TransactionsPage() {
               aria-label="Filter by type"
               value={txnType}
               onChange={(e) => {
-                setTxnType(e.target.value);
+                const nextType = e.target.value;
+                setTxnType(nextType);
                 setOffset(0);
+                syncUrlParams({ type: nextType });
               }}
               className="rounded-lg border border-hairline-strong bg-surface-2 px-2.5 py-2 text-ink focus:border-accent focus:outline-none"
             >
@@ -317,8 +459,10 @@ export function TransactionsPage() {
               aria-label="Filter by currency"
               value={currency}
               onChange={(e) => {
-                setCurrency(e.target.value);
+                const nextCurrency = e.target.value;
+                setCurrency(nextCurrency);
                 setOffset(0);
+                syncUrlParams({ currency: nextCurrency });
               }}
               className="rounded-lg border border-hairline-strong bg-surface-2 px-2.5 py-2 text-ink focus:border-accent focus:outline-none"
             >
@@ -371,8 +515,10 @@ export function TransactionsPage() {
                 type="checkbox"
                 checked={missingFx}
                 onChange={(e) => {
-                  setMissingFx(e.target.checked);
+                  const nextMissing = e.target.checked;
+                  setMissingFx(nextMissing);
                   setOffset(0);
+                  syncUrlParams({ missingFx: nextMissing });
                 }}
                 className="rounded border-hairline-strong accent-accent"
               />
@@ -480,7 +626,7 @@ export function TransactionsPage() {
                       {/* Right-Aligned Signed Amount */}
                       <div className="flex shrink-0 flex-col items-end">
                         <span className={`text-sm font-semibold tabular-nums ${signed.toneClass}`}>
-                          {signed.text}
+                          <MoneyDisplay value={signed.text} />
                         </span>
                         {txn.currency === "USD" && (
                           <span className="mt-0.5 text-[11px] text-muted tabular-nums">
@@ -609,7 +755,7 @@ export function TransactionsPage() {
                       <td
                         className={`whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums ${signed.toneClass}`}
                       >
-                        {signed.text}
+                        <MoneyDisplay value={signed.text} />
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
                         {txn.currency === "USD" ? (

@@ -80,13 +80,15 @@ export function NetWorthEvolutionChart({ points, staggerIndex }: NetWorthEvoluti
                   if (!active || !payload?.length) return null;
                   const pt = payload[0].payload as ChartPoint;
                   return (
-                    <div className="rounded-2xl border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
-                      <div className="font-medium text-muted">{pt.label}</div>
-                      <div className="mt-1 font-semibold text-ink tabular-nums">
+                    <div className="rounded-2xl border border-hairline-strong bg-surface/90 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-md">
+                      <div className="text-[11px] font-medium text-muted">{pt.label}</div>
+                      <div className="mt-1 text-sm font-semibold text-ink tabular-nums">
                         {fmt.cop(pt.net_worth_cop)}
                       </div>
-                      <div className="mt-0.5 text-[10px] text-muted tabular-nums">
-                        COP: {fmt.cop(pt.cop_total)} · USD: {fmt.usd(pt.usd_total)}
+                      <div className="mt-1 flex items-center justify-between gap-3 text-[10px] text-muted tabular-nums">
+                        <span>COP {fmt.cop(pt.cop_total)}</span>
+                        <span className="text-subtle">·</span>
+                        <span>USD {fmt.usd(pt.usd_total)}</span>
                       </div>
                     </div>
                   );

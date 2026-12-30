@@ -276,15 +276,15 @@ export function GoalsPage() {
           isSelected ? "bg-surface-2 text-ink" : "text-ink/90 hover:bg-surface-hover/65"
         }`}
       >
-        {/* Thin vertical accent bar on active row */}
+        {/* Thin vertical accent bar inset cleanly inside the rounded pill */}
         <span
           aria-hidden="true"
-          className={`absolute left-1 top-2.5 bottom-2.5 w-[3px] rounded-full transition-opacity duration-200 ${barClass} ${
+          className={`absolute left-1.5 top-2.5 bottom-2.5 w-1 rounded-full transition-opacity duration-200 ${barClass} ${
             isSelected ? "opacity-100" : "opacity-0"
           }`}
         />
 
-        <div className="flex min-w-0 items-center gap-3 pl-1">
+        <div className="flex min-w-0 items-center gap-3 pl-2">
           <span
             className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${appearance.color.bgClass} ${appearance.color.textClass}`}
           >
@@ -452,59 +452,59 @@ export function GoalsPage() {
               </div>
 
               {/* 3 Borderless Tonal Metric Tiles */}
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {selectedCompleted ? (
                   <>
-                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
-                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                    <div className="min-w-0 rounded-2xl bg-surface-2 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="truncate text-[9px] font-medium uppercase tracking-[0.08em] text-subtle sm:text-[10px]">
                         {t("goal.target")}
                       </div>
-                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                      <div className="mt-1 truncate text-[11px] font-semibold text-ink tabular-nums sm:text-sm">
                         {fmt.money(selectedGoal.target_amount, selectedGoal.currency)}
                       </div>
                     </div>
-                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
-                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                    <div className="min-w-0 rounded-2xl bg-surface-2 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="truncate text-[9px] font-medium uppercase tracking-[0.08em] text-subtle sm:text-[10px]">
                         {t("goal.spent")}
                       </div>
-                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                      <div className="mt-1 truncate text-[11px] font-semibold text-ink tabular-nums sm:text-sm">
                         {fmt.money(selectedGoal.spent, selectedGoal.currency)}
                       </div>
                     </div>
-                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
-                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                    <div className="min-w-0 rounded-2xl bg-surface-2 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="truncate text-[9px] font-medium uppercase tracking-[0.08em] text-subtle sm:text-[10px]">
                         {t("goal.targetDate")}
                       </div>
-                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                      <div className="mt-1 truncate text-[11px] font-semibold text-ink tabular-nums sm:text-sm">
                         {fmt.date(selectedGoal.deadline)}
                       </div>
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
-                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                    <div className="min-w-0 rounded-2xl bg-surface-2 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="truncate text-[9px] font-medium uppercase tracking-[0.08em] text-subtle sm:text-[10px]">
                         {t("goal.reserved")}
                       </div>
-                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                      <div className="mt-1 truncate text-[11px] font-semibold text-ink tabular-nums sm:text-sm">
                         {fmt.money(selectedGoal.reserved, selectedGoal.currency)}
                       </div>
                     </div>
-                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
-                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                    <div className="min-w-0 rounded-2xl bg-surface-2 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="truncate text-[9px] font-medium uppercase tracking-[0.08em] text-subtle sm:text-[10px]">
                         {t("goal.remaining")}
                       </div>
-                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                      <div className="mt-1 truncate text-[11px] font-semibold text-ink tabular-nums sm:text-sm">
                         {fmt.money(selectedGoal.remaining, selectedGoal.currency)}
                       </div>
                     </div>
-                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
-                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                    <div className="min-w-0 rounded-2xl bg-surface-2 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
+                      <div className="truncate text-[9px] font-medium uppercase tracking-[0.08em] text-subtle sm:text-[10px]">
                         {t("goal.requiredPace")}
                       </div>
-                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                      <div className="mt-1 truncate text-[11px] font-semibold text-ink tabular-nums sm:text-sm">
                         <span>{fmt.money(selectedGoal.req_monthly, selectedGoal.currency)}</span>
-                        <span className="text-[11px] font-normal text-muted">
+                        <span className="text-[10px] font-normal text-muted sm:text-[11px]">
                           {t("goal.perMonth")}
                         </span>
                       </div>

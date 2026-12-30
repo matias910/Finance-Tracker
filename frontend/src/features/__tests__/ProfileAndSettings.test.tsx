@@ -177,11 +177,12 @@ describe("Milestone 6 — Navigation, Settings & Profile", () => {
     renderApp("/accounts");
     const user = userEvent.setup();
 
-    expect(await screen.findByText("$2,500,000")).toBeInTheDocument();
+    const nuCard = (await screen.findByText("Nu Main")).closest("article");
+    expect(nuCard).toHaveTextContent("$2,500,000");
 
     await user.click(screen.getByRole("button", { name: /hide monetary amounts/i }));
     expect(window.localStorage.getItem("ft:discreet")).toBe("true");
-    expect(screen.queryByText("$2,500,000")).not.toBeInTheDocument();
+    expect(nuCard).not.toHaveTextContent("$2,500,000");
     expect(screen.getAllByText("••••••").length).toBeGreaterThan(0);
   });
 

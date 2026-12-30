@@ -303,3 +303,53 @@ export function formatShortAxisCop(value: number, masked = false): string {
   }
   return `${sign}$${Math.round(abs)}`;
 }
+
+export interface FormattedMoneyParts {
+  prefix: string;
+  integer: string;
+  fraction: string;
+  masked: boolean;
+}
+
+/**
+ * Pure string-based splitter for already-formatted monetary strings from `useFormatters()`.
+ * Zero floating-point arithmetic. Respects active `numberFormat` ("comma" vs "dot") so
+ * thousands separators (e.g. "$1.000.000" in dot mode) are never misread as decimals.
+ */
+export function splitFormattedMoney(
+  value: string,
+  numberFormat: NumberFormatPreference = "comma",
+): FormattedMoneyParts {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === MASKED_AMOUNT || trimmed.includes("•")) {
+    return { prefix: "", integer: value, fraction: "", masked: true };
+  }
+
+  const prefixMatch = /^([+-]?(?:US\$|\$))\s*(.+)$/.exec(trimmed);
+  if (!prefixMatch) {
+    return { prefix: "", integer: value, fraction: "", masked: true };
+  }
+
+  const prefix = prefixMatch[1];
+  const numericBody = prefixMatch[2];
+
+  if (numberFormat === "dot") {
+    const dotMatch = /^([0-9.]+)(,\d+)$/.exec(numericBody);
+    if (dotMatch) {
+      return { prefix, integer: dotMatch[1], fraction: dotMatch[2], masked: false };
+    }
+    if (/^[0-9.]+$/.test(numericBody)) {
+      return { prefix, integer: numericBody, fraction: "", masked: false };
+    }
+  } else {
+    const commaMatch = /^([0-9,]+)(\.\d+)$/.exec(numericBody);
+    if (commaMatch) {
+      return { prefix, integer: commaMatch[1], fraction: commaMatch[2], masked: false };
+    }
+    if (/^[0-9,]+$/.test(numericBody)) {
+      return { prefix, integer: numericBody, fraction: "", masked: false };
+    }
+  }
+
+  return { prefix: "", integer: value, fraction: "", masked: true };
+}

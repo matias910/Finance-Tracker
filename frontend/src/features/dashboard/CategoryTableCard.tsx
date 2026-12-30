@@ -1,5 +1,8 @@
+import { useNavigate } from "react-router-dom";
+
 import { useFormatters } from "../../lib/appSettings";
 import { getCategoryIconBadge } from "../../lib/categoryIcons";
+import { useT } from "../../lib/i18n";
 import { isZeroMoney } from "../../lib/money";
 import type { CategoryBreakdownRow } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
@@ -7,11 +10,28 @@ import { DashboardCard } from "./DashboardCard";
 interface CategoryTableCardProps {
   title: string;
   rows: CategoryBreakdownRow[];
+  transactionType?: "Expense" | "Income";
   staggerIndex?: number;
 }
 
-export function CategoryTableCard({ title, rows, staggerIndex }: CategoryTableCardProps) {
+export function CategoryTableCard({
+  title,
+  rows,
+  transactionType,
+  staggerIndex,
+}: CategoryTableCardProps) {
   const fmt = useFormatters();
+  const t = useT();
+  const navigate = useNavigate();
+
+  const handleRowClick = (category: string) => {
+    const params = new URLSearchParams();
+    params.set("category", category);
+    if (transactionType) {
+      params.set("type", transactionType);
+    }
+    navigate(`/transactions?${params.toString()}`);
+  };
 
   return (
     <DashboardCard title={title} staggerIndex={staggerIndex}>
@@ -34,13 +54,27 @@ export function CategoryTableCard({ title, rows, staggerIndex }: CategoryTableCa
                 const isZero = isZeroMoney(row.amount_cop);
                 const badge = getCategoryIconBadge(row.category);
                 const Icon = badge.icon;
+                const drilldownLabel = `${t("dash.categoryDrilldown")} ${row.category}`;
                 return (
                   <tr
                     key={row.category}
                     data-zero={isZero ? "true" : "false"}
-                    className={
-                      isZero ? "text-subtle/60" : "text-ink transition hover:bg-surface-hover/50"
-                    }
+                    tabIndex={0}
+                    role="link"
+                    aria-label={drilldownLabel}
+                    title={drilldownLabel}
+                    onClick={() => handleRowClick(row.category)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleRowClick(row.category);
+                      }
+                    }}
+                    className={`cursor-pointer transition focus-visible:bg-surface-hover/70 focus-visible:outline-none ${
+                      isZero
+                        ? "text-subtle/60 hover:bg-surface-hover/35 hover:text-muted"
+                        : "text-ink hover:bg-surface-hover/55"
+                    }`}
                   >
                     <td className="py-2 pr-2 font-medium">
                       <div className="flex items-center gap-2.5">

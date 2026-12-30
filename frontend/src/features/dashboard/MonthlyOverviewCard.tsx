@@ -118,13 +118,13 @@ export function MonthlyOverviewCard({
                   if (!active || !payload?.length) return null;
                   const row = payload[0].payload as BarDatum;
                   return (
-                    <div className="rounded-2xl border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
-                      <div className="font-medium text-muted">{row.label}</div>
-                      <div className="mt-1 flex items-center justify-between gap-4 text-positive tabular-nums">
+                    <div className="rounded-2xl border border-hairline-strong bg-surface/90 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-md">
+                      <div className="text-[11px] font-medium text-muted">{row.label}</div>
+                      <div className="mt-1.5 flex items-center justify-between gap-4 text-positive tabular-nums">
                         <span>Income</span>
                         <span className="font-semibold">{fmt.cop(row.income_cop)}</span>
                       </div>
-                      <div className="flex items-center justify-between gap-4 text-expense tabular-nums">
+                      <div className="mt-0.5 flex items-center justify-between gap-4 text-expense tabular-nums">
                         <span>Expenses</span>
                         <span className="font-semibold">{fmt.cop(row.expenses_cop)}</span>
                       </div>

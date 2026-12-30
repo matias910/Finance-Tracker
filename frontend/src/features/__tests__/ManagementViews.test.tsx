@@ -161,6 +161,7 @@ describe("Core Management Views", () => {
 
     wrap(<TransactionsPage />);
     expect(await screen.findByText("Floating")).toBeInTheDocument();
-    expect(screen.getByText("+US$100.00")).toBeInTheDocument();
+    const amountRow = screen.getByText("Floating").closest("tr");
+    expect(amountRow).toHaveTextContent("+US$100.00");
   });
 });

@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Lock } from "lucide-react";
 
+import { BrandMark } from "../../components/ui/BrandMark";
 import { ApiError } from "../../lib/api";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import { useAuth } from "./useAuth";
@@ -36,16 +37,26 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12">
-      <div className="w-full max-w-sm rounded-2xl border border-hairline bg-surface p-8 shadow-2xl">
-        <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-accent">
-            <span className="h-2.5 w-2.5 rounded-full bg-accent" />
+      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-hairline bg-surface p-8 shadow-2xl">
+        {/* Whisper-soft top-edge radial ambient glow */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-40 opacity-[0.06] dark:opacity-[0.12]"
+          style={{
+            background:
+              "radial-gradient(ellipse 75% 100% at 50% 0%, var(--accent), transparent 72%)",
+          }}
+        />
+
+        <div className="relative z-10 mb-7 flex flex-col items-center text-center">
+          <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft/80 ring-1 ring-accent/20">
+            <BrandMark className="h-7 w-7 text-accent" />
           </div>
           <h1 className="text-lg font-semibold tracking-tight text-ink">Finance Tracker</h1>
           <p className="mt-1 text-xs text-muted">Sign in to continue</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="relative z-10 space-y-4" noValidate>
           <div>
             <label
               htmlFor="username"

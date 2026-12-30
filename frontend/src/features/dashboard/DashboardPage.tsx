@@ -380,11 +380,13 @@ export function DashboardPage() {
             staggerIndex={1}
             title={t("dash.spendingByCategory")}
             rows={report.spending_by_category}
+            transactionType="Expense"
           />
           <CategoryTableCard
             staggerIndex={2}
             title={t("dash.incomeByCategory")}
             rows={report.income_by_category}
+            transactionType="Income"
           />
 
           {/* Row 2 */}

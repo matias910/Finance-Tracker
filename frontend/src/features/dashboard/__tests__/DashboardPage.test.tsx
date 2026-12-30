@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DashboardReport, HealthReport } from "../../../lib/types";
@@ -116,12 +116,20 @@ const SYNTHETIC_HEALTH: HealthReport = {
   missing_fx_usd_count: 2,
 };
 
+function LocationDisplay() {
+  const loc = useLocation();
+  return <div data-testid="nav-location">{`${loc.pathname}${loc.search}`}</div>;
+}
+
 function renderDashboard() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
-        <DashboardPage />
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/transactions" element={<LocationDisplay />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -217,5 +225,28 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Integrity Check #10")).toBeInTheDocument();
     expect(screen.getByText(/USD transactions missing a locked FX rate/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /close health modal/i }));
+  });
+
+  it("navigates to /transactions?category=...&type=... when clicking a Dashboard category row", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/dashboard/")) {
+        return new Response(JSON.stringify(SYNTHETIC_DASHBOARD), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    renderDashboard();
+
+    const foodLink = await screen.findByRole("link", { name: /view transactions for food/i });
+    const user = userEvent.setup();
+    await user.click(foodLink);
+
+    expect(await screen.findByTestId("nav-location")).toHaveTextContent(
+      "/transactions?category=Food&type=Expense",
+    );
   });
 });

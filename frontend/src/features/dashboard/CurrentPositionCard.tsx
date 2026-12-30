@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Check, Pencil, X } from "lucide-react";
 
+import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
 import { useFormatters } from "../../lib/appSettings";
 import { useT } from "../../lib/i18n";
 import {
@@ -58,6 +59,7 @@ export function CurrentPositionCard({
     <DashboardCard
       title={t("dash.currentPosition")}
       staggerIndex={staggerIndex}
+      ambientGlow
       headerRight={
         <span
           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase ${
@@ -73,7 +75,7 @@ export function CurrentPositionCard({
         <div className="pt-0.5">
           <div className="text-[11px] font-medium text-muted">Net Worth</div>
           <div className="mt-1 text-3xl font-semibold tracking-tight text-ink tabular-nums xl:text-[32px]">
-            {fmt.cop(position.net_worth_cop)}
+            <MoneyDisplay value={fmt.cop(position.net_worth_cop)} />
           </div>
           <div className="mt-1 text-[11px] text-subtle">COP Equivalent</div>
         </div>

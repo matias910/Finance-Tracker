@@ -30,6 +30,7 @@ import type { FxTransferPayload, TransactionWritePayload } from "../../lib/types
 import { useLiveSync } from "../../lib/useLiveSync";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import { useAnimatedPresence } from "../motion";
+import { BrandMark } from "../ui/BrandMark";
 
 const PRIMARY_NAV: {
   to: string;
@@ -110,6 +111,43 @@ export function AppShell() {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [mobileDrawerOpen]);
+
+  // Global keyboard shortcuts: N or Ctrl/Cmd+K opens QuickLogDrawer when online
+  useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+      if (target.isContentEditable) return true;
+      return Boolean(target.closest('[contenteditable="true"], [contenteditable=""]'));
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.isComposing) return;
+
+      const key = event.key.toLowerCase();
+      const isCmdK = (event.ctrlKey || event.metaKey) && !event.altKey && key === "k";
+      const isPlainN = !event.ctrlKey && !event.metaKey && !event.altKey && key === "n";
+
+      if (!isCmdK && !isPlainN) return;
+      if (isEditableTarget(event.target) || isEditableTarget(document.activeElement)) return;
+      if (quickLogOpen || mobileDrawerOpen) return;
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+
+      if (isCmdK) {
+        event.preventDefault();
+      }
+      if (isOffline) return;
+
+      if (isPlainN) {
+        event.preventDefault();
+      }
+      openQuickLog();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOffline, mobileDrawerOpen, openQuickLog, quickLogOpen]);
 
   // Prefetch core reference lists so Quick-Log defaults are instant and
   // last-synced read-only data is primed in the Service Worker cache.
@@ -234,7 +272,7 @@ export function AppShell() {
               sidebarCollapsed ? "justify-center px-2" : "gap-2.5 px-5"
             }`}
           >
-            <span className="h-2 w-2 shrink-0 rounded-full bg-accent" />
+            <BrandMark className="h-6 w-6 text-accent" />
             {!sidebarCollapsed && (
               <span className="truncate text-sm font-semibold tracking-tight text-ink">
                 Finance Tracker
@@ -269,7 +307,7 @@ export function AppShell() {
             >
               <div className="flex h-14 items-center justify-between px-5">
                 <span className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-ink">
-                  <span className="h-2 w-2 rounded-full bg-accent" />
+                  <BrandMark className="h-6 w-6 text-accent" />
                   Finance Tracker
                 </span>
                 <button
@@ -309,6 +347,25 @@ export function AppShell() {
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
+                {showQuickLogFab && (
+                  <button
+                    type="button"
+                    onClick={() => openQuickLog()}
+                    disabled={isOffline}
+                    title={isOffline ? t("nav.offlineTitle") : `${t("nav.quickLog")} (N)`}
+                    className="mr-1 hidden items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_4px_14px_color-mix(in_srgb,var(--accent)_28%,transparent)] transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none lg:inline-flex"
+                  >
+                    <Plus className="h-3.5 w-3.5 stroke-[2.25]" />
+                    <span>{t("nav.quickLogShort")}</span>
+                    <kbd
+                      aria-hidden="true"
+                      className="rounded-md bg-white/18 px-1.5 py-0.5 font-sans text-[10px] leading-none font-semibold tracking-wide text-white/90"
+                    >
+                      N
+                    </kbd>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={toggleDiscreetMode}
@@ -366,7 +423,7 @@ export function AppShell() {
           </main>
         </div>
 
-        {/* Refined "+" Quick-Log FAB (hidden on /profile and /settings) */}
+        {/* Refined "+" Quick-Log FAB — strictly mobile & tablet portrait (<lg), hidden on /profile & /settings */}
         {fabPresence.mounted && (
           <button
             type="button"
@@ -374,7 +431,7 @@ export function AppShell() {
             disabled={isOffline}
             aria-label={isOffline ? t("nav.quickLogOffline") : t("nav.quickLog")}
             title={isOffline ? t("nav.offlineTitle") : t("nav.quickLog")}
-            className={`fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--accent)_34%,transparent)] transition-[transform,opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] hover:scale-[1.03] hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7 ${
+            className={`fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--accent)_34%,transparent)] transition-[transform,opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] hover:scale-[1.03] hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7 lg:hidden ${
               fabPresence.state === "open"
                 ? "scale-100 opacity-100"
                 : "pointer-events-none scale-75 opacity-0"

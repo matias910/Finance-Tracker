@@ -18,6 +18,7 @@ const EN = {
   "nav.offlineDetail":
     "Showing last-synced data. Adding or editing transactions requires a network connection.",
   "nav.quickLog": "Quick log transaction",
+  "nav.quickLogShort": "Quick Log",
   "nav.quickLogOffline": "Quick log transaction (disabled while offline)",
 
   // Dashboard
@@ -39,6 +40,7 @@ const EN = {
   "dash.goals": "Goals",
   "dash.integrityWarning": "Integrity warning:",
   "dash.inspect": "Inspect",
+  "dash.categoryDrilldown": "View transactions for",
 
   // Transactions
   "txn.newTransaction": "New Transaction",
@@ -51,6 +53,12 @@ const EN = {
   "txn.allCurrencies": "All Currencies",
   "txn.allGoals": "All Goals",
   "txn.missingFxOnly": "Missing locked FX only (USD)",
+  "txn.chip.all": "All",
+  "txn.chip.expenses": "Expenses",
+  "txn.chip.income": "Income",
+  "txn.chip.transfers": "Transfers",
+  "txn.chip.usd": "USD",
+  "txn.categoryFilter": "Category",
   "txn.empty": "No transactions match the current filters.",
   "txn.loading": "Loading transactions...",
 
@@ -219,6 +227,7 @@ const ES: Record<TranslationKey, string> = {
   "nav.offlineDetail":
     "Mostrando datos sincronizados. Agregar o editar transacciones requiere conexión a internet.",
   "nav.quickLog": "Registro rápido de transacción",
+  "nav.quickLogShort": "Registro rápido",
   "nav.quickLogOffline": "Registro rápido (deshabilitado sin conexión)",
 
   // Dashboard
@@ -240,6 +249,7 @@ const ES: Record<TranslationKey, string> = {
   "dash.goals": "Metas",
   "dash.integrityWarning": "Alerta de integridad:",
   "dash.inspect": "Inspeccionar",
+  "dash.categoryDrilldown": "Ver transacciones de",
 
   // Transactions
   "txn.newTransaction": "Nueva transacción",
@@ -252,6 +262,12 @@ const ES: Record<TranslationKey, string> = {
   "txn.allCurrencies": "Todas las monedas",
   "txn.allGoals": "Todas las metas",
   "txn.missingFxOnly": "Solo USD sin tasa FX fija",
+  "txn.chip.all": "Todas",
+  "txn.chip.expenses": "Gastos",
+  "txn.chip.income": "Ingresos",
+  "txn.chip.transfers": "Transferencias",
+  "txn.chip.usd": "USD",
+  "txn.categoryFilter": "Categoría",
   "txn.empty": "No hay transacciones con los filtros actuales.",
   "txn.loading": "Cargando transacciones...",
 

@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Check, Lock, X } from "lucide-react";
 
 import {
@@ -86,6 +86,19 @@ function resolveOppositeCurrencyAccount(
 
 export function QuickLogDrawer(props: QuickLogDrawerProps) {
   const { mounted, state } = useAnimatedPresence(props.open, 220);
+  const { open, onClose } = props;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   if (!mounted) return null;
 
