@@ -22,3 +22,5 @@ def _test_http_and_cache_defaults(settings, tmp_path):
     static_dir = tmp_path / "staticfiles"
     static_dir.mkdir(exist_ok=True)
     settings.STATIC_ROOT = static_dir
+    settings.SHEETS_WEBHOOK_URL = ""
+    settings.SHEETS_WEBHOOK_SECRET = ""

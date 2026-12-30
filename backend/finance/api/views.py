@@ -58,6 +58,7 @@ from finance.services.goals import compute_goal_metrics
 from finance.services.integrity import run_integrity_checks
 from finance.services.ledger import compute_account_balances
 from finance.services.money import ZERO
+from finance.services.sheets_webhook import notify_sheets_new_transactions
 from finance.services.sync import get_sync_version
 
 
@@ -356,6 +357,8 @@ class TransactionListCreateView(APIView):
         except DjangoValidationError as exc:
             return _django_validation_response(exc)
 
+        notify_sheets_new_transactions([txn])
+
         ref_rate = fx_rate if fx_rate is not None else ZERO
         if ref_rate == ZERO:
             try:
@@ -435,6 +438,8 @@ class FxTransferCreateView(APIView):
             )
         except DjangoValidationError as exc:
             return _django_validation_response(exc)
+
+        notify_sheets_new_transactions([outgoing, incoming])
 
         ctx = {"reference_rate": data["fx_rate"]}
         return Response(

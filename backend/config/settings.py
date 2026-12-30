@@ -16,6 +16,8 @@ env = environ.Env(
     FX_CACHE_TTL_HOURS=(int, 4),
     FX_HTTP_TIMEOUT_SECONDS=(int, 5),
     LOGIN_RATE_LIMIT=(str, "5/min"),
+    SHEETS_WEBHOOK_URL=(str, ""),
+    SHEETS_WEBHOOK_SECRET=(str, ""),
 )
 
 env_file = REPO_ROOT / ".env"
@@ -204,6 +206,10 @@ FX_PRIMARY_URL = "https://open.er-api.com/v6/latest/USD"
 FX_FALLBACK_URL = (
     "https://www.datos.gov.co/resource/32sa-8ii3.json?$order=vigenciadesde%20DESC&$limit=1"
 )
+
+# Optional one-way Google Sheets mirror webhook (M5.2 parallel run)
+SHEETS_WEBHOOK_URL = env("SHEETS_WEBHOOK_URL").strip()
+SHEETS_WEBHOOK_SECRET = env("SHEETS_WEBHOOK_SECRET").strip()
 
 LOGGING = {
     "version": 1,
