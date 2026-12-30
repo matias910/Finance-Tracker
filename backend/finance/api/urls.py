@@ -19,6 +19,7 @@ from finance.api.views import (
     LoginView,
     LogoutView,
     MeView,
+    SyncVersionView,
     TransactionCategoriesView,
     TransactionDetailView,
     TransactionListCreateView,
@@ -57,9 +58,10 @@ urlpatterns = [
     # Goals
     path("goals/", GoalListCreateView.as_view(), name="api-goal-list"),
     path("goals/<int:pk>/", GoalDetailView.as_view(), name="api-goal-detail"),
-    # Dashboard, Health, Settings & Export
+    # Dashboard, Health, Settings, Export & Sync
     path("dashboard/", DashboardView.as_view(), name="api-dashboard"),
     path("health/", HealthView.as_view(), name="api-health"),
     path("settings/", FinanceSettingsView.as_view(), name="api-settings"),
     path("export/", DataExportView.as_view(), name="api-export"),
+    path("sync-version/", SyncVersionView.as_view(), name="api-sync-version"),
 ]

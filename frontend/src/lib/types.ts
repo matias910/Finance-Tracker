@@ -227,3 +227,7 @@ export interface FinanceSettings {
   net_worth_floor_cop: string;
   updated_at: string;
 }
+
+export interface SyncVersionResponse {
+  version: number;
+}

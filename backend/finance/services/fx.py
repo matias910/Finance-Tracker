@@ -276,9 +276,13 @@ def clear_manual_fx_override(
     allow_refresh: bool = True,
 ) -> FxRateSnapshot:
     """Deactivate any active manual override and revert to the live/cached market rate."""
-    FxRate.objects.filter(pair=pair, is_manual_override=True, is_active=True).update(
+    from finance.services.sync import bump_sync_version
+
+    updated = FxRate.objects.filter(pair=pair, is_manual_override=True, is_active=True).update(
         is_active=False
     )
+    if updated > 0:
+        bump_sync_version()
     return resolve_live_fx_rate(pair=pair, allow_refresh=allow_refresh)
 
 

@@ -263,6 +263,7 @@ class FinanceSettings(models.Model):
         decimal_places=2,
         default=Decimal("10000000.00"),
     )
+    sync_version = models.BigIntegerField(default=1)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -58,6 +58,7 @@ from finance.services.goals import compute_goal_metrics
 from finance.services.integrity import run_integrity_checks
 from finance.services.ledger import compute_account_balances
 from finance.services.money import ZERO
+from finance.services.sync import get_sync_version
 
 
 def _parse_iso_date(raw: str | None, field_name: str) -> date | None:
@@ -695,3 +696,12 @@ class DataExportView(APIView):
             {"detail": "Unsupported export format. Use 'json' or 'csv'."},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class SyncVersionView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        response = Response({"version": get_sync_version()})
+        response["Cache-Control"] = "no-store"
+        return response

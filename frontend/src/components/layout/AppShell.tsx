@@ -19,6 +19,7 @@ import { QuickLogDrawer } from "../../features/transactions/QuickLogDrawer";
 import { api } from "../../lib/api";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { FxTransferPayload, TransactionWritePayload } from "../../lib/types";
+import { useLiveSync } from "../../lib/useLiveSync";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
 
 const NAV_ITEMS = [
@@ -34,6 +35,8 @@ export function AppShell() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
   const isOffline = !isOnline;
+
+  useLiveSync();
 
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);

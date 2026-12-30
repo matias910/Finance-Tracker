@@ -13,6 +13,7 @@ import type {
   OverviewGranularity,
   PaginatedResponse,
   PeriodPreset,
+  SyncVersionResponse,
   Transaction,
   TransactionCategories,
   TransactionWritePayload,
@@ -234,4 +235,7 @@ export const api = {
   updateGoal: (id: number, payload: Partial<GoalWritePayload>) =>
     apiFetch<GoalMetrics>(`/api/goals/${id}/`, { method: "PATCH", body: payload }),
   deleteGoal: (id: number) => apiFetch<void>(`/api/goals/${id}/`, { method: "DELETE" }),
+
+  // Live Sync
+  syncVersion: () => apiFetch<SyncVersionResponse>("/api/sync-version/"),
 };

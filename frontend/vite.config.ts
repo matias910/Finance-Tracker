@@ -63,7 +63,8 @@ export default defineConfig({
                 url.pathname.startsWith("/api/auth/login") ||
                 url.pathname.startsWith("/api/auth/logout") ||
                 url.pathname.startsWith("/api/auth/csrf") ||
-                url.pathname.startsWith("/api/export")
+                url.pathname.startsWith("/api/export") ||
+                url.pathname.startsWith("/api/sync-version")
               ) {
                 return false;
               }
