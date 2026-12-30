@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0d1216"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="#10171b" stroke="#10b981" stroke-opacity="0.35" stroke-width="10"/>
+  <!-- Stylized upward emerald ledger bars + pulse dot -->
+  <rect x="116" y="276" width="60" height="120" rx="16" fill="#059669"/>
+  <rect x="206" y="212" width="60" height="184" rx="16" fill="#10b981"/>
+  <rect x="296" y="144" width="60" height="252" rx="16" fill="#34d399"/>
+  <circle cx="388" cy="128" r="24" fill="#6ee7b7"/>
+</svg>

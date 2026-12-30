@@ -3,10 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { Lock, ShieldCheck } from "lucide-react";
 
 import { ApiError } from "../../lib/api";
+import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import { useAuth } from "./useAuth";
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const isOnline = useOnlineStatus();
   const { loginMutation } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -95,9 +97,18 @@ export function LoginPage() {
             </div>
           )}
 
+          {!isOnline && (
+            <div
+              role="status"
+              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+            >
+              You are offline. Sign-in requires an internet connection.
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={loginMutation.isPending}
+            disabled={loginMutation.isPending || !isOnline}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Lock className="h-4 w-4" />

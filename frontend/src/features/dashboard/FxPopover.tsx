@@ -12,6 +12,7 @@ interface FxPopoverProps {
   onSetOverride: (rate: string) => Promise<void>;
   onClearOverride: () => Promise<void>;
   isBusy: boolean;
+  isOffline?: boolean;
 }
 
 export function FxPopover({
@@ -22,6 +23,7 @@ export function FxPopover({
   onSetOverride,
   onClearOverride,
   isBusy,
+  isOffline = false,
 }: FxPopoverProps) {
   const [rateInput, setRateInput] = useState(fx.rate);
   const [error, setError] = useState<string | null>(null);
@@ -86,12 +88,18 @@ export function FxPopover({
           )}
         </div>
 
+        {isOffline && (
+          <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+            Offline — FX refresh and manual override are disabled in read-only mode.
+          </p>
+        )}
+
         <div className="mt-3 flex gap-2">
           <button
             type="button"
-            disabled={isBusy}
+            disabled={isBusy || isOffline}
             onClick={() => onRefresh()}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh Live
@@ -99,9 +107,9 @@ export function FxPopover({
           {fx.is_manual_override && (
             <button
               type="button"
-              disabled={isBusy}
+              disabled={isBusy || isOffline}
               onClick={() => onClearOverride()}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20 disabled:opacity-50"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Clear Override
@@ -117,14 +125,15 @@ export function FxPopover({
             <input
               id="manual-fx-input"
               type="text"
+              disabled={isOffline}
               value={rateInput}
               onChange={(e) => setRateInput(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-1.5 text-xs text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+              className="flex-1 rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-1.5 text-xs text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
             <button
               type="submit"
-              disabled={isBusy}
-              className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              disabled={isBusy || isOffline}
+              className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Apply
             </button>

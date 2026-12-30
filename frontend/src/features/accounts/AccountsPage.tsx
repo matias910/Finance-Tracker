@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { api, ApiError } from "../../lib/api";
 import { formatMoney, isNegativeMoney } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
+import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import type { Account, AccountType, AccountWritePayload, Currency } from "../../lib/types";
 
 const ACCOUNT_TYPES: AccountType[] = [
@@ -19,6 +20,8 @@ const ACCOUNT_TYPES: AccountType[] = [
 
 export function AccountsPage() {
   const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
+  const isOffline = !isOnline;
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -132,8 +135,10 @@ export function AccountsPage() {
         </div>
         <button
           type="button"
+          disabled={isOffline}
+          title={isOffline ? "Available when online" : "Create new account"}
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Plus className="h-3.5 w-3.5" />
           New Account
@@ -243,17 +248,21 @@ export function AccountsPage() {
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
+                          disabled={isOffline}
+                          title={isOffline ? "Available when online" : "Edit account"}
                           onClick={() => openEdit(acc)}
                           aria-label={`Edit account ${acc.name}`}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-emerald-300"
+                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-400"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
+                          disabled={isOffline}
+                          title={isOffline ? "Available when online" : "Delete account"}
                           onClick={() => deleteMutation.mutate(acc.id)}
                           aria-label={`Delete account ${acc.name}`}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-400"
+                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

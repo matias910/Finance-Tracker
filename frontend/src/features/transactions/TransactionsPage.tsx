@@ -6,6 +6,7 @@ import { ArrowLeftRight, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 
 import { api } from "../../lib/api";
 import { formatCop, formatFxRate, formatMoney } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
+import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import type { FxTransferPayload, Transaction, TransactionWritePayload } from "../../lib/types";
 import { FxTransferModal } from "./FxTransferModal";
 import { TransactionFormModal } from "./TransactionFormModal";
@@ -22,6 +23,8 @@ const TYPE_BADGE: Record<string, string> = {
 
 export function TransactionsPage() {
   const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
+  const isOffline = !isOnline;
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [search, setSearch] = useState("");
@@ -133,19 +136,23 @@ export function TransactionsPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            disabled={isOffline}
+            title={isOffline ? "Available when online" : "Create linked FX conversion"}
             onClick={() => setFxModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:border-emerald-500/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ArrowLeftRight className="h-3.5 w-3.5 text-sky-400" />
             FX Transfer
           </button>
           <button
             type="button"
+            disabled={isOffline}
+            title={isOffline ? "Available when online" : "Create new transaction"}
             onClick={() => {
               setEditingTxn(null);
               setFormOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             New Transaction
@@ -368,20 +375,24 @@ export function TransactionsPage() {
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"
+                        disabled={isOffline}
+                        title={isOffline ? "Available when online" : "Edit transaction"}
                         onClick={() => {
                           setEditingTxn(txn);
                           setFormOpen(true);
                         }}
                         aria-label={`Edit transaction ${txn.id}`}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-emerald-300"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-400"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
+                        disabled={isOffline}
+                        title={isOffline ? "Available when online" : "Delete transaction"}
                         onClick={() => setDeleteTarget(txn)}
                         aria-label={`Delete transaction ${txn.id}`}
-                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-400"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

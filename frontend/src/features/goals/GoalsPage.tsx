@@ -5,10 +5,13 @@ import { CheckCircle2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { api, ApiError } from "../../lib/api";
 import { clampPctForCss, formatMoney, formatPct, isZeroMoney } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
+import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import type { Currency, GoalMetrics, GoalWritePayload } from "../../lib/types";
 
 export function GoalsPage() {
   const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
+  const isOffline = !isOnline;
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<GoalMetrics | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -109,8 +112,10 @@ export function GoalsPage() {
         </div>
         <button
           type="button"
+          disabled={isOffline}
+          title={isOffline ? "Available when online" : "Create new goal"}
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Plus className="h-3.5 w-3.5" />
           New Goal
@@ -226,17 +231,21 @@ export function GoalsPage() {
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
+                          disabled={isOffline}
+                          title={isOffline ? "Available when online" : "Edit goal"}
                           onClick={() => openEdit(goal)}
                           aria-label={`Edit goal ${goal.name}`}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-emerald-300"
+                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-400"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
+                          disabled={isOffline}
+                          title={isOffline ? "Available when online" : "Delete goal"}
                           onClick={() => deleteMutation.mutate(goal.id)}
                           aria-label={`Delete goal ${goal.name}`}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-400"
+                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

@@ -9,12 +9,14 @@ interface CurrentPositionCardProps {
   position: CurrentPosition;
   onUpdateFloor: (newFloorCop: string) => Promise<void>;
   isUpdatingFloor: boolean;
+  isOffline?: boolean;
 }
 
 export function CurrentPositionCard({
   position,
   onUpdateFloor,
   isUpdatingFloor,
+  isOffline = false,
 }: CurrentPositionCardProps) {
   const [editingFloor, setEditingFloor] = useState(false);
   const [floorInput, setFloorInput] = useState(position.net_worth_floor_cop);
@@ -116,13 +118,15 @@ export function CurrentPositionCard({
               {!editingFloor && (
                 <button
                   type="button"
+                  disabled={isOffline}
+                  title={isOffline ? "Available when online" : "Edit Net Worth Floor"}
                   onClick={() => {
                     setFloorInput(position.net_worth_floor_cop);
                     setFloorError(null);
                     setEditingFloor(true);
                   }}
                   aria-label="Edit Net Worth Floor"
-                  className="text-slate-500 transition hover:text-emerald-300"
+                  className="text-slate-500 transition hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-500"
                 >
                   <Pencil className="h-2.5 w-2.5" />
                 </button>

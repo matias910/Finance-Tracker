@@ -11,6 +11,13 @@ const queryClient = new QueryClient({
     queries: {
       refetchOnWindowFocus: false,
       retry: 1,
+      // Allow GET queries to execute when offline so the Service Worker
+      // can serve last-synced read-only responses from Cache Storage.
+      networkMode: "always",
+    },
+    mutations: {
+      // Strictly require network connectivity for all mutations (ADR-001 #10).
+      networkMode: "online",
     },
   },
 });

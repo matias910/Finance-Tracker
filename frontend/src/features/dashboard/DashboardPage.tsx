@@ -5,6 +5,7 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import { api } from "../../lib/api";
 import { formatFxRate } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
+import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import type { OverviewGranularity, PeriodPreset } from "../../lib/types";
 import { ActiveGoalsCard } from "./ActiveGoalsCard";
 import { CategoryBreakdownChart } from "./CategoryBreakdownChart";
@@ -26,6 +27,8 @@ const PERIOD_OPTIONS: { value: PeriodPreset; label: string }[] = [
 
 export function DashboardPage() {
   const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
+  const isOffline = !isOnline;
   const [period, setPeriod] = useState<PeriodPreset>("this_month");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
@@ -200,7 +203,9 @@ export function DashboardPage() {
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>
-            Failed to load dashboard data. Please verify the selected period or try again.
+            {isOffline
+              ? "This dashboard period is not cached offline yet. Reconnect or switch to a previously viewed period."
+              : "Failed to load dashboard data. Please verify the selected period or try again."}
           </span>
         </div>
       )}
@@ -215,6 +220,7 @@ export function DashboardPage() {
               await floorMutation.mutateAsync(val);
             }}
             isUpdatingFloor={floorMutation.isPending}
+            isOffline={isOffline}
           />
           <CategoryTableCard title="Spending by Category" rows={report.spending_by_category} />
           <CategoryTableCard title="Income by Category" rows={report.income_by_category} />
@@ -263,6 +269,7 @@ export function DashboardPage() {
           isBusy={
             fxRefreshMutation.isPending || fxOverrideMutation.isPending || fxClearMutation.isPending
           }
+          isOffline={isOffline}
         />
       )}
     </div>

@@ -1,3 +1,4 @@
+import { clearReadOnlyApiCache } from "./pwa";
 import type {
   Account,
   AccountWritePayload,
@@ -111,6 +112,9 @@ export async function apiFetch<T>(
   }
 
   if (method !== "GET") {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      throw new ApiError(0, "Offline — changes require a network connection.");
+    }
     const csrfToken = await ensureCsrfCookie();
     if (csrfToken) {
       headers["X-CSRFToken"] = csrfToken;
@@ -135,6 +139,9 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      void clearReadOnlyApiCache();
+    }
     const parsed = parseErrorPayload(response.status, data);
     throw new ApiError(response.status, parsed.detail, parsed.fieldErrors);
   }

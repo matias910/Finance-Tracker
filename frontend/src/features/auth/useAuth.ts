@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "../../lib/api";
+import { clearReadOnlyApiCache } from "../../lib/pwa";
 import { queryKeys } from "../../lib/queryKeys";
 
 export function useAuth() {
@@ -32,6 +33,7 @@ export function useAuth() {
     mutationFn: () => api.logout(),
     onSettled: () => {
       queryClient.clear();
+      void clearReadOnlyApiCache();
     },
   });
 

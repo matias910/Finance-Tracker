@@ -1,12 +1,34 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { AppShell } from "./components/layout/AppShell";
-import { AccountsPage } from "./features/accounts/AccountsPage";
-import { LoginPage } from "./features/auth/LoginPage";
 import { useAuth } from "./features/auth/useAuth";
-import { DashboardPage } from "./features/dashboard/DashboardPage";
-import { GoalsPage } from "./features/goals/GoalsPage";
-import { TransactionsPage } from "./features/transactions/TransactionsPage";
+
+const LoginPage = lazy(() =>
+  import("./features/auth/LoginPage").then((m) => ({ default: m.LoginPage })),
+);
+const DashboardPage = lazy(() =>
+  import("./features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const TransactionsPage = lazy(() =>
+  import("./features/transactions/TransactionsPage").then((m) => ({
+    default: m.TransactionsPage,
+  })),
+);
+const AccountsPage = lazy(() =>
+  import("./features/accounts/AccountsPage").then((m) => ({ default: m.AccountsPage })),
+);
+const GoalsPage = lazy(() =>
+  import("./features/goals/GoalsPage").then((m) => ({ default: m.GoalsPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center text-xs text-slate-400">
+      Loading view...
+    </div>
+  );
+}
 
 function ProtectedRoutes() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -28,15 +50,17 @@ function ProtectedRoutes() {
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route element={<ProtectedRoutes />}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/transactions" element={<TransactionsPage />} />
-        <Route path="/accounts" element={<AccountsPage />} />
-        <Route path="/goals" element={<GoalsPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route element={<ProtectedRoutes />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/accounts" element={<AccountsPage />} />
+          <Route path="/goals" element={<GoalsPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
