@@ -112,12 +112,15 @@ const WEEKDAYS_EN = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FR
 const WEEKDAYS_ES = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
 
 /**
- * Timezone-safe localized date header formatter using explicit local calendar parts
+ * Timezone-safe localized date header parts using explicit local calendar parts
  * so UTC-midnight parsing never shifts dates/weekdays backward in America/Bogota.
  */
-function formatStatementDateHeader(isoDate: string, language: LanguagePreference): string {
+function formatStatementDateParts(
+  isoDate: string,
+  language: LanguagePreference,
+): { dateLabel: string; weekdayLabel: string } {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
-  if (!match) return isoDate;
+  if (!match) return { dateLabel: isoDate, weekdayLabel: "" };
   const year = Number(match[1]);
   const monthIdx = Number(match[2]) - 1;
   const day = Number(match[3]);
@@ -127,11 +130,11 @@ function formatStatementDateHeader(isoDate: string, language: LanguagePreference
   if (language === "es") {
     const mon = SHORT_MONTHS_ES[monthIdx] ?? "";
     const weekday = WEEKDAYS_ES[weekdayIdx] ?? "";
-    return `${day} ${mon} · ${weekday}`;
+    return { dateLabel: `${day} ${mon}`, weekdayLabel: weekday };
   }
   const mon = SHORT_MONTHS_EN[monthIdx] ?? "";
   const weekday = WEEKDAYS_EN[weekdayIdx] ?? "";
-  return `${mon} ${day} · ${weekday}`;
+  return { dateLabel: `${mon} ${day}`, weekdayLabel: weekday };
 }
 
 const TYPE_KEY_MAP: Record<TransactionType, TranslationKey> = {
@@ -146,24 +149,24 @@ function formatDailyNetPart(
   raw: string,
   currency: "COP" | "USD",
   fmt: ReturnType<typeof useFormatters>,
-): { text: string; toneClass: string } {
+): { text: string; pillClass: string } {
   const neg = isNegativeMoney(raw);
   const zero = isZeroMoney(raw);
   const formatted =
     currency === "COP" ? fmt.cop(raw) : fmt.usd(raw, { decimals: 2, prefix: "US$" });
+  const pillClass = neg
+    ? "bg-expense-soft text-expense"
+    : zero
+      ? "bg-surface-2 text-muted"
+      : "bg-positive-soft text-positive";
+
   if (formatted === MASKED_AMOUNT) {
-    return {
-      text: MASKED_AMOUNT,
-      toneClass: neg ? "text-expense" : zero ? "text-muted" : "text-positive",
-    };
+    return { text: MASKED_AMOUNT, pillClass };
   }
-  if (neg) {
-    return { text: formatted, toneClass: "text-expense" };
+  if (neg || zero) {
+    return { text: formatted, pillClass };
   }
-  if (zero) {
-    return { text: formatted, toneClass: "text-muted" };
-  }
-  return { text: `+${formatted}`, toneClass: "text-positive" };
+  return { text: `+${formatted}`, pillClass };
 }
 
 const VALID_TXN_TYPES = new Set(["Expense", "Income", "Transfer", "Lend", "Return"]);
@@ -907,8 +910,8 @@ export function TransactionsPage() {
                 )}
 
                 {!txnsQuery.isLoading && groupedByDate.length > 0 && (
-                  <div className="overflow-hidden rounded-3xl bg-surface">
-                    {groupedByDate.map((group, groupIdx) => {
+                  <div className="space-y-3.5">
+                    {groupedByDate.map((group) => {
                       const summary = dailySummaries[group.date];
                       const copPart =
                         summary?.cop_net != null
@@ -918,29 +921,50 @@ export function TransactionsPage() {
                         summary?.usd_net != null
                           ? formatDailyNetPart(summary.usd_net, "USD", fmt)
                           : null;
+                      const { dateLabel, weekdayLabel } = formatStatementDateParts(
+                        group.date,
+                        language,
+                      );
 
                       return (
                         <section
                           key={group.date}
                           data-testid={`statement-group-${group.date}`}
-                          className={groupIdx > 0 ? "border-t border-hairline" : ""}
+                          className="overflow-hidden rounded-3xl bg-surface"
                         >
-                          {/* Quiet Uppercase Date Header + Right-Aligned Multi-Currency Daily Net */}
-                          <div className="flex items-center justify-between gap-2 bg-surface-2/45 px-4 py-2.5 sm:px-5">
-                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted tabular-nums">
-                              {formatStatementDateHeader(group.date, language)}
+                          {/* Elevated Tonal Day Header Strip + Right-Aligned Tinted Daily Net Pills */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-2/45 px-4 py-2.5 sm:px-5">
+                            <h3 className="flex items-baseline gap-1.5 uppercase tabular-nums">
+                              <span className="text-xs font-semibold tracking-wider text-ink/90">
+                                {dateLabel}
+                              </span>
+                              {weekdayLabel && (
+                                <span className="text-[11px] font-medium tracking-wider text-muted/75">
+                                  · {weekdayLabel}
+                                </span>
+                              )}
                             </h3>
                             {(copPart || usdPart) && (
                               <div
                                 data-testid={`daily-net-${group.date}`}
-                                className="flex items-center gap-1.5 text-[11px] font-semibold tabular-nums"
+                                className="flex items-center gap-1.5 tabular-nums"
                               >
+                                <span className="text-[11px] font-medium text-muted/75">
+                                  {t("txn.dailyNet")}
+                                </span>
                                 {copPart && (
-                                  <span className={copPart.toneClass}>{copPart.text}</span>
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${copPart.pillClass}`}
+                                  >
+                                    {copPart.text}
+                                  </span>
                                 )}
-                                {copPart && usdPart && <span className="text-subtle">·</span>}
                                 {usdPart && (
-                                  <span className={usdPart.toneClass}>{usdPart.text}</span>
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${usdPart.pillClass}`}
+                                  >
+                                    {usdPart.text}
+                                  </span>
                                 )}
                               </div>
                             )}
@@ -1064,7 +1088,7 @@ export function TransactionsPage() {
 
                     {/* Statement Pagination */}
                     {totalCount > 0 && (
-                      <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-xs text-muted sm:px-5">
+                      <div className="flex items-center justify-between rounded-3xl bg-surface px-4 py-3 text-xs text-muted sm:px-5">
                         <span className="tabular-nums">
                           {pageStart}–{pageEnd} of {totalCount}
                         </span>

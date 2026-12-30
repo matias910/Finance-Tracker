@@ -169,20 +169,27 @@ afterEach(() => {
 });
 
 describe("V2 M7.3 Transactions Statement Feed & Receipt Inspector", () => {
-  it("groups by date with multi-currency daily net balances and omits transfer-only day net", async () => {
+  it("groups by date into separate day cards with tinted daily net pills and omits transfer-only day net", async () => {
     mockApi();
     renderPage();
 
-    expect(await screen.findByText("DEC 28 · MONDAY")).toBeInTheDocument();
-    expect(screen.getByText("DEC 27 · SUNDAY")).toBeInTheDocument();
+    const dec28Card = await screen.findByTestId("statement-group-2026-12-28");
+    const dec27Card = screen.getByTestId("statement-group-2026-12-27");
+    expect(dec28Card).toHaveClass("rounded-3xl", "bg-surface");
+    expect(dec27Card).toHaveClass("rounded-3xl", "bg-surface");
+    expect(within(dec28Card).getByText("DEC 28")).toBeInTheDocument();
+    expect(within(dec28Card).getByText(/MONDAY/)).toBeInTheDocument();
+    expect(within(dec27Card).getByText("DEC 27")).toBeInTheDocument();
+    expect(within(dec27Card).getByText(/SUNDAY/)).toBeInTheDocument();
 
     const mixedNet = screen.getByTestId("daily-net-2026-12-28");
-    expect(mixedNet).toHaveTextContent("+$80,000");
-    expect(mixedNet).toHaveTextContent("-US$9.99");
-    expect(within(mixedNet).getByText("+$80,000")).toHaveClass("text-positive");
-    expect(within(mixedNet).getByText("-US$9.99")).toHaveClass("text-expense");
+    expect(within(mixedNet).getByText("Net")).toBeInTheDocument();
+    const copPill = within(mixedNet).getByText("+$80,000");
+    const usdPill = within(mixedNet).getByText("-US$9.99");
+    expect(copPill).toHaveClass("rounded-full", "bg-positive-soft", "text-positive");
+    expect(usdPill).toHaveClass("rounded-full", "bg-expense-soft", "text-expense");
 
-    // Transfer-only day (cop_net: null, usd_net: null) renders no daily net badge
+    // Transfer-only day (cop_net: null, usd_net: null) renders no daily net badge or Net label
     expect(screen.queryByTestId("daily-net-2026-12-27")).not.toBeInTheDocument();
   });
 
