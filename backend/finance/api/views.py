@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -7,10 +8,13 @@ from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction as db_transaction
 from django.db.models import ProtectedError, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import status
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -39,6 +43,7 @@ from finance.api.serializers import (
 from finance.api.throttling import LoginRateThrottle
 from finance.models import Account, Currency, FinanceSettings, Goal, Transaction, TransactionType
 from finance.services.dashboard import build_dashboard_report
+from finance.services.export import build_export_csv_zip, build_export_payload
 from finance.services.fx import (
     FxRateUnavailableError,
     clear_manual_fx_override,
@@ -650,3 +655,43 @@ class FinanceSettingsView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+
+class _IgnoreFormatQueryNegotiation(DefaultContentNegotiation):
+    """Allow ?format=csv|json query param on DataExportView without DRF renderer 404."""
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return (renderers[0], renderers[0].media_type)
+
+
+class DataExportView(APIView):
+    permission_classes = [IsAuthenticated]
+    content_negotiation_class = _IgnoreFormatQueryNegotiation
+
+    def get(self, request: Request) -> HttpResponse | Response:
+        export_format = (request.query_params.get("format") or "json").strip().lower()
+        stamp = timezone.localdate().isoformat()
+
+        if export_format == "json":
+            payload = build_export_payload()
+            body = json.dumps(payload, indent=2) + "\n"
+            response = HttpResponse(body, content_type="application/json; charset=utf-8")
+            response["Content-Disposition"] = (
+                f'attachment; filename="finance-tracker-export-{stamp}.json"'
+            )
+            response["Cache-Control"] = "no-store"
+            return response
+
+        if export_format == "csv":
+            zip_bytes = build_export_csv_zip()
+            response = HttpResponse(zip_bytes, content_type="application/zip")
+            response["Content-Disposition"] = (
+                f'attachment; filename="finance-tracker-export-{stamp}.zip"'
+            )
+            response["Cache-Control"] = "no-store"
+            return response
+
+        return Response(
+            {"detail": "Unsupported export format. Use 'json' or 'csv'."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )

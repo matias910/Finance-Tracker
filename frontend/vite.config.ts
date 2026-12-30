@@ -51,18 +51,19 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webmanifest}"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/admin\//, /^\/healthz\/?/, /^\/static\//],
         runtimeCaching: [
           {
             // Read-only GET caching for last-synced financial data + /api/auth/me/
-            // Explicitly excludes /api/auth/login/, /api/auth/logout/, /api/auth/csrf/.
+            // Explicitly excludes auth mutation/bootstrap endpoints and full /api/export/ downloads.
             urlPattern: ({ url, request }) => {
               if (request.method !== "GET") return false;
               if (!url.pathname.startsWith("/api/")) return false;
               if (
                 url.pathname.startsWith("/api/auth/login") ||
                 url.pathname.startsWith("/api/auth/logout") ||
-                url.pathname.startsWith("/api/auth/csrf")
+                url.pathname.startsWith("/api/auth/csrf") ||
+                url.pathname.startsWith("/api/export")
               ) {
                 return false;
               }

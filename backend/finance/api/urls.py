@@ -7,6 +7,7 @@ from finance.api.views import (
     AccountListCreateView,
     CsrfBootstrapView,
     DashboardView,
+    DataExportView,
     FinanceSettingsView,
     FxCurrentView,
     FxOverrideView,
@@ -56,8 +57,9 @@ urlpatterns = [
     # Goals
     path("goals/", GoalListCreateView.as_view(), name="api-goal-list"),
     path("goals/<int:pk>/", GoalDetailView.as_view(), name="api-goal-detail"),
-    # Dashboard, Health & Settings
+    # Dashboard, Health, Settings & Export
     path("dashboard/", DashboardView.as_view(), name="api-dashboard"),
     path("health/", HealthView.as_view(), name="api-health"),
     path("settings/", FinanceSettingsView.as_view(), name="api-settings"),
+    path("export/", DataExportView.as_view(), name="api-export"),
 ]

@@ -2,10 +2,13 @@
 .env.*
 !.env.example
 
+backups/
 *.sqlite3
 *.db
 *.dump
 *.backup
+*.gpg
+*.sha256
 
 fixtures/source/*
 fixtures/expected/*
@@ -16,7 +19,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+backend/staticfiles/
 node_modules/
 dist/
 coverage/
 .pytest_cache/
+.ruff_cache/

@@ -6,7 +6,9 @@ Requires-Python: <3.14,>=3.13
 Requires-Dist: Django<5.3,>=5.1
 Requires-Dist: djangorestframework<3.17,>=3.15
 Requires-Dist: django-environ<0.13,>=0.11
+Requires-Dist: gunicorn<24.0,>=23.0
 Requires-Dist: psycopg[binary]<3.4,>=3.2
+Requires-Dist: whitenoise<7.0,>=6.8
 Provides-Extra: dev
 Requires-Dist: pytest<9.0,>=8.3; extra == "dev"
 Requires-Dist: pytest-django<5.0,>=4.9; extra == "dev"
