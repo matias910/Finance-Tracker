@@ -1,6 +1,6 @@
 # Finance Tracker — Product & Engineering Specification
 
-**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.2 (Smart Cash Reality Check & Optional Soft Category Guardrails)**.
+**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.3 (Quiet-Luxury Transactions Statement Feed, Multi-Currency Daily Net Balances & Private-Banking Receipt Inspector)**.
 **Product owner:** Matías
 **Primary source of truth:** The latest reviewed Google Sheets workbook (`Dashboard`, `Transactions`, `Accounts`, `Goals`), frozen as the migration baseline via CSV exports.
 
@@ -196,6 +196,10 @@ Reproduce the approved 3×3 Dashboard layout without adding extra widgets:
   - **Uncommitted Cash (`cash_reality` in `GET /api/dashboard/`):** Computes `uncommitted_cop = available_cop - active_goals_reserved_cop - upcoming_scheduled_expenses_cop` (honestly allowing negative values), where `active_goals_reserved_cop` sums only active-goal (`remaining > 0`) reserved balances held inside `currency == COP` and `is_available == True` accounts (clamped `>= 0` and capped at each goal's overall `reserved`, preventing double-counting of `PiBank`/`Arq USD` reserves), and `upcoming_scheduled_expenses_cop` sums currently `pending` Expense occurrences plus projected active Expense runs in `(today .. end_of_current_month]` (strictly excluding `Income` and `Transfer`). Also surfaces `active_goals_monthly_pace_cop` as an informational footnote (never subtracted from `uncommitted_cop`).
   - **Optional Soft Category Caps (`CategoryCap`):** Minimal additive model (`category` case-insensitive unique, `monthly_limit_cop > 0`) with `sync_version` signals, authenticated CRUD/upsert API (`/api/category-caps/`), and JSON/CSV ZIP export/import support (backward-compatible with older backups). Enriches `spending_by_category` rows with `cap_limit_cop`, `cap_pct`, `cap_remaining_cop`, and `cap_status` (`ok` < 80%, `warning` 80–99.9%, `exceeded` >= 100%) strictly on single full-calendar-month Dashboard periods (`null` on multi-month / `All Time` / `YTD` / partial-month periods).
   - **UI:** Calm expandable `Uncommitted` breakdown inside `Current Position` (with Discreet Mode masking and muted terracotta styling when negative) and whisper-thin 3px tonal cap gauges + quiet `Caps` modal inside `Spending by Category`.
+- **M7.3 — Quiet-Luxury Transactions Statement Feed, Multi-Currency Daily Net Balances & Private-Banking Receipt Inspector:**
+  - **Zero migrations & zero new dependencies ($0/mo):** Strictly additive API enrichment and frontend UX polish with 100% backend `Decimal` math.
+  - **Backend `daily_summaries` (`GET /api/transactions/`):** Additive `daily_summaries` map keyed by `YYYY-MM-DD` for all distinct dates on the current page, computed across the full filtered queryset (so dates spanning pagination pages remain exact). Aggregates `Income` (`+amount`) and `Expense` (`-amount`) in native `COP` and `USD` (`cop_net`, `usd_net`), strictly excluding `Transfer`, `Lend`, and `Return`.
+  - **UI:** Default `Statement` view (with persisted `Statement | Table` toggle) featuring a 60/40 desktop split (`lg+`) with date-grouped feed, right-aligned multi-currency daily net balances, flipped human-first row hierarchy, keyboard arrow navigation, and a sticky Private-Banking Receipt Inspector (`TransactionReceiptCard`) that becomes a bottom-sheet `ModalPortal` on `<lg` viewports.
 
 ## 10. Open decisions — resolve during `/grill-me`
 

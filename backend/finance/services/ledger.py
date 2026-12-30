@@ -1,14 +1,15 @@
 from __future__ import annotations
 
 import calendar
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import QuerySet, Sum
 
-from finance.models import Account, Currency, FinanceSettings, Transaction
-from finance.services.money import ZERO
+from finance.models import Account, Currency, FinanceSettings, Transaction, TransactionType
+from finance.services.money import ZERO, round_half_up, to_decimal
 
 
 @dataclass(frozen=True)
@@ -172,3 +173,59 @@ def compute_net_worth_evolution(reference_rate: Decimal) -> list[MonthlyNetWorth
             month += 1
 
     return points
+
+
+def compute_daily_summaries(
+    queryset: QuerySet[Transaction],
+    target_dates: Iterable[date],
+) -> dict[str, dict[str, str | None]]:
+    """Compute exact native-currency daily cashflow net balances across the full filtered queryset.
+
+    - Strictly includes ``Income`` (+amount) and ``Expense`` (-amount).
+    - Strictly excludes ``Transfer`` (including linked FX legs), ``Lend``, and ``Return``.
+    - Clears queryset ordering before grouping so ``id`` never leaks into SQL ``GROUP BY``.
+    - Returns ``YYYY-MM-DD`` -> ``{"cop_net": str | None, "usd_net": str | None}``.
+    """
+    unique_dates = sorted(set(target_dates))
+    if not unique_dates:
+        return {}
+
+    cop_totals: dict[date, Decimal] = {d: ZERO for d in unique_dates}
+    usd_totals: dict[date, Decimal] = {d: ZERO for d in unique_dates}
+    has_cop: dict[date, bool] = {d: False for d in unique_dates}
+    has_usd: dict[date, bool] = {d: False for d in unique_dates}
+
+    grouped_rows = (
+        queryset.filter(
+            date__in=unique_dates,
+            transaction_type__in=[TransactionType.INCOME, TransactionType.EXPENSE],
+        )
+        .order_by()
+        .values("date", "currency", "transaction_type")
+        .annotate(total=Sum("amount"))
+    )
+
+    for row in grouped_rows:
+        row_date: date = row["date"]
+        row_currency: str = row["currency"]
+        row_type: str = row["transaction_type"]
+        raw_total = row["total"]
+        if raw_total is None:
+            continue
+        amount = to_decimal(raw_total)
+        signed = amount if row_type == TransactionType.INCOME else -amount
+
+        if row_currency == Currency.COP:
+            cop_totals[row_date] += signed
+            has_cop[row_date] = True
+        elif row_currency == Currency.USD:
+            usd_totals[row_date] += signed
+            has_usd[row_date] = True
+
+    summaries: dict[str, dict[str, str | None]] = {}
+    for d in unique_dates:
+        summaries[d.isoformat()] = {
+            "cop_net": str(round_half_up(cop_totals[d], places=2)) if has_cop[d] else None,
+            "usd_net": str(round_half_up(usd_totals[d], places=2)) if has_usd[d] else None,
+        }
+    return summaries

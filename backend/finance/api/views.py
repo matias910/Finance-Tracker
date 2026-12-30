@@ -77,7 +77,7 @@ from finance.services.fx import (
 )
 from finance.services.goals import compute_goal_metrics
 from finance.services.integrity import run_integrity_checks
-from finance.services.ledger import compute_account_balances
+from finance.services.ledger import compute_account_balances, compute_daily_summaries
 from finance.services.money import ZERO
 from finance.services.scheduled import (
     OccurrenceAlreadyResolvedError,
@@ -399,7 +399,10 @@ class TransactionListCreateView(APIView):
             many=True,
             context={"reference_rate": ref_rate},
         )
-        return paginator.get_paginated_response(serializer.data)
+        response = paginator.get_paginated_response(serializer.data)
+        page_dates = {txn.date for txn in page} if page else set()
+        response.data["daily_summaries"] = compute_daily_summaries(qs, page_dates)
+        return response
 
     def post(self, request: Request) -> Response:
         serializer = TransactionWriteSerializer(data=request.data)

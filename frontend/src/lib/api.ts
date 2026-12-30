@@ -13,7 +13,6 @@ import type {
   GoalWritePayload,
   HealthReport,
   OverviewGranularity,
-  PaginatedResponse,
   PeriodPreset,
   ScheduledListResponse,
   ScheduledOccurrence,
@@ -25,6 +24,7 @@ import type {
   SyncVersionResponse,
   Transaction,
   TransactionCategories,
+  TransactionListResponse,
   TransactionWritePayload,
   UiImportReport,
 } from "./types";
@@ -228,7 +228,7 @@ export const api = {
     goal_id?: string;
     missing_fx?: string;
     search?: string;
-  }) => apiFetch<PaginatedResponse<Transaction>>(`/api/transactions/${buildQuery(params)}`),
+  }) => apiFetch<TransactionListResponse>(`/api/transactions/${buildQuery(params)}`),
   createTransaction: (payload: TransactionWritePayload) =>
     apiFetch<Transaction>("/api/transactions/", { method: "POST", body: payload }),
   updateTransaction: (id: number, payload: Partial<TransactionWritePayload>) =>

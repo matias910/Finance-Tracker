@@ -88,6 +88,15 @@ export interface PaginatedResponse<T> {
   results: T[];
 }
 
+export interface DailySummary {
+  cop_net: string | null;
+  usd_net: string | null;
+}
+
+export interface TransactionListResponse extends PaginatedResponse<Transaction> {
+  daily_summaries?: Record<string, DailySummary>;
+}
+
 export interface TransactionWritePayload {
   date: string;
   transaction_type: TransactionType;

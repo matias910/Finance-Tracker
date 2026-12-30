@@ -1,14 +1,16 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
   ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
+  FileText,
   Pencil,
   Plus,
   Search,
   SlidersHorizontal,
+  Table2,
   Trash2,
   X,
 } from "lucide-react";
@@ -16,18 +18,153 @@ import {
 import { Collapsible, ModalPortal, useAnimatedPresence } from "../../components/motion";
 import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
 import { api } from "../../lib/api";
-import { useFormatters } from "../../lib/appSettings";
+import { useAppSettings, useFormatters, type LanguagePreference } from "../../lib/appSettings";
 import { getCategoryIconBadge } from "../../lib/categoryIcons";
-import { useT } from "../../lib/i18n";
+import { useT, type TranslationKey } from "../../lib/i18n";
+import { isNegativeMoney, isZeroMoney, MASKED_AMOUNT } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
-import type { FxTransferPayload, Transaction, TransactionWritePayload } from "../../lib/types";
-import { useIsMobile } from "../../lib/useIsMobile";
+import type {
+  DailySummary,
+  FxTransferPayload,
+  Transaction,
+  TransactionType,
+  TransactionWritePayload,
+} from "../../lib/types";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import { FxTransferModal } from "./FxTransferModal";
 import { ScheduledView } from "./ScheduledView";
 import { TransactionFormModal } from "./TransactionFormModal";
+import { TransactionReceiptCard } from "./TransactionReceiptCard";
 
 const PAGE_SIZE = 50;
+
+type TransactionsViewMode = "statement" | "table";
+const TRANSACTIONS_VIEW_STORAGE_KEY = "ft:transactionsView";
+
+function readInitialViewMode(): TransactionsViewMode {
+  if (typeof window === "undefined") return "statement";
+  try {
+    const stored = window.localStorage.getItem(TRANSACTIONS_VIEW_STORAGE_KEY);
+    return stored === "table" ? "table" : "statement";
+  } catch {
+    return "statement";
+  }
+}
+
+function writeViewMode(mode: TransactionsViewMode): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(TRANSACTIONS_VIEW_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+const BELOW_LG_QUERY = "(max-width: 1023px)";
+
+function useIsBelowLg(): boolean {
+  const [matches, setMatches] = useState<boolean>(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+    return window.matchMedia(BELOW_LG_QUERY).matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(BELOW_LG_QUERY);
+    setMatches(mq.matches);
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  return matches;
+}
+
+const SHORT_MONTHS_EN = [
+  "JAN",
+  "FEB",
+  "MAR",
+  "APR",
+  "MAY",
+  "JUN",
+  "JUL",
+  "AUG",
+  "SEP",
+  "OCT",
+  "NOV",
+  "DEC",
+];
+const SHORT_MONTHS_ES = [
+  "ENE",
+  "FEB",
+  "MAR",
+  "ABR",
+  "MAY",
+  "JUN",
+  "JUL",
+  "AGO",
+  "SEP",
+  "OCT",
+  "NOV",
+  "DIC",
+];
+const WEEKDAYS_EN = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+const WEEKDAYS_ES = ["DOMINGO", "LUNES", "MARTES", "MIÉRCOLES", "JUEVES", "VIERNES", "SÁBADO"];
+
+/**
+ * Timezone-safe localized date header formatter using explicit local calendar parts
+ * so UTC-midnight parsing never shifts dates/weekdays backward in America/Bogota.
+ */
+function formatStatementDateHeader(isoDate: string, language: LanguagePreference): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) return isoDate;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const localDate = new Date(year, monthIdx, day);
+  const weekdayIdx = localDate.getDay();
+
+  if (language === "es") {
+    const mon = SHORT_MONTHS_ES[monthIdx] ?? "";
+    const weekday = WEEKDAYS_ES[weekdayIdx] ?? "";
+    return `${day} ${mon} · ${weekday}`;
+  }
+  const mon = SHORT_MONTHS_EN[monthIdx] ?? "";
+  const weekday = WEEKDAYS_EN[weekdayIdx] ?? "";
+  return `${mon} ${day} · ${weekday}`;
+}
+
+const TYPE_KEY_MAP: Record<TransactionType, TranslationKey> = {
+  Expense: "txn.type.Expense",
+  Income: "txn.type.Income",
+  Transfer: "txn.type.Transfer",
+  Lend: "txn.type.Lend",
+  Return: "txn.type.Return",
+};
+
+function formatDailyNetPart(
+  raw: string,
+  currency: "COP" | "USD",
+  fmt: ReturnType<typeof useFormatters>,
+): { text: string; toneClass: string } {
+  const neg = isNegativeMoney(raw);
+  const zero = isZeroMoney(raw);
+  const formatted =
+    currency === "COP" ? fmt.cop(raw) : fmt.usd(raw, { decimals: 2, prefix: "US$" });
+  if (formatted === MASKED_AMOUNT) {
+    return {
+      text: MASKED_AMOUNT,
+      toneClass: neg ? "text-expense" : zero ? "text-muted" : "text-positive",
+    };
+  }
+  if (neg) {
+    return { text: formatted, toneClass: "text-expense" };
+  }
+  if (zero) {
+    return { text: formatted, toneClass: "text-muted" };
+  }
+  return { text: `+${formatted}`, toneClass: "text-positive" };
+}
 
 const VALID_TXN_TYPES = new Set(["Expense", "Income", "Transfer", "Lend", "Return"]);
 const VALID_CURRENCIES = new Set(["COP", "USD"]);
@@ -54,6 +191,17 @@ function signedAmountDisplay(
   formatMoneyFn: (raw: string, currency: Transaction["currency"]) => string,
 ): { text: string; toneClass: string } {
   const formatted = formatMoneyFn(txn.amount, txn.currency);
+  if (formatted === MASKED_AMOUNT) {
+    return {
+      text: MASKED_AMOUNT,
+      toneClass:
+        txn.transaction_type === "Income"
+          ? "text-positive"
+          : txn.transaction_type === "Expense"
+            ? "text-expense"
+            : "text-ink",
+    };
+  }
   if (txn.transaction_type === "Income") {
     return { text: `+${formatted}`, toneClass: "text-positive" };
   }
@@ -67,13 +215,27 @@ export function TransactionsPage() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
   const isOffline = !isOnline;
-  const isMobile = useIsMobile();
+  const isBelowLg = useIsBelowLg();
   const fmt = useFormatters();
+  const { language } = useAppSettings();
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab: "ledger" | "scheduled" =
     searchParams.get("tab") === "scheduled" ? "scheduled" : "ledger";
   const [scheduledModalOpen, setScheduledModalOpen] = useState(false);
+
+  const [viewMode, setViewMode] = useState<TransactionsViewMode>(() => readInitialViewMode());
+  const [selectedTxnId, setSelectedTxnId] = useState<number | null>(null);
+  const [mobileReceiptOpen, setMobileReceiptOpen] = useState(false);
+  const mobileReceiptPresence = useAnimatedPresence(mobileReceiptOpen && isBelowLg, 220);
+
+  const handleViewModeChange = (mode: TransactionsViewMode) => {
+    setViewMode(mode);
+    writeViewMode(mode);
+    if (mode === "table") {
+      setMobileReceiptOpen(false);
+    }
+  };
 
   const handleTabChange = (nextTab: "ledger" | "scheduled") => {
     const next = new URLSearchParams(searchParams);
@@ -259,9 +421,74 @@ export function TransactionsPage() {
 
   const data = txnsQuery.data;
   const results = useMemo(() => data?.results ?? [], [data?.results]);
+  const dailySummaries: Record<string, DailySummary> = useMemo(
+    () => data?.daily_summaries ?? {},
+    [data?.daily_summaries],
+  );
   const totalCount = data?.count ?? 0;
   const pageStart = totalCount === 0 ? 0 : offset + 1;
   const pageEnd = Math.min(offset + PAGE_SIZE, totalCount);
+
+  const selectedTxn = useMemo(() => {
+    if (results.length === 0) return null;
+    if (selectedTxnId !== null) {
+      const match = results.find((r) => r.id === selectedTxnId);
+      if (match) return match;
+    }
+    return results[0] ?? null;
+  }, [results, selectedTxnId]);
+
+  // Desktop ArrowUp / ArrowDown keyboard navigation through visible statement rows
+  useEffect(() => {
+    if (
+      activeTab !== "ledger" ||
+      viewMode !== "statement" ||
+      isBelowLg ||
+      formOpen ||
+      fxModalOpen ||
+      deleteTarget !== null ||
+      mobileReceiptOpen ||
+      results.length === 0
+    ) {
+      return;
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      const currentIdx = selectedTxn ? results.findIndex((r) => r.id === selectedTxn.id) : -1;
+      if (e.key === "ArrowDown") {
+        const nextIdx = currentIdx < results.length - 1 ? currentIdx + 1 : 0;
+        setSelectedTxnId(results[nextIdx].id);
+      } else {
+        const prevIdx = currentIdx > 0 ? currentIdx - 1 : results.length - 1;
+        setSelectedTxnId(results[prevIdx].id);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    activeTab,
+    viewMode,
+    isBelowLg,
+    formOpen,
+    fxModalOpen,
+    deleteTarget,
+    mobileReceiptOpen,
+    results,
+    selectedTxn,
+  ]);
 
   const groupedByDate = useMemo(() => {
     const groups: { date: string; items: Transaction[] }[] = [];
@@ -330,7 +557,41 @@ export function TransactionsPage() {
         </div>
 
         {activeTab === "ledger" ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Statement | Table View Switcher */}
+            <div
+              role="group"
+              aria-label="Ledger layout mode"
+              className="inline-flex items-center rounded-full bg-surface p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === "statement"}
+                onClick={() => handleViewModeChange("statement")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  viewMode === "statement"
+                    ? "bg-surface-2 text-ink shadow-xs"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>{t("txn.view.statement")}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "table"}
+                onClick={() => handleViewModeChange("table")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  viewMode === "table"
+                    ? "bg-surface-2 text-ink shadow-xs"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                <Table2 className="h-3.5 w-3.5" />
+                <span>{t("txn.view.table")}</span>
+              </button>
+            </div>
+
             <button
               type="button"
               disabled={isOffline}
@@ -628,139 +889,223 @@ export function TransactionsPage() {
             </Collapsible>
           </div>
 
-          {/* Mobile Date-Grouped Tonal Sections (< md) OR Desktop Table (md+) */}
-          {isMobile ? (
-            <div className="space-y-4">
-              {txnsQuery.isLoading && (
-                <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
-                  Loading transactions...
-                </div>
-              )}
-
-              {!txnsQuery.isLoading && results.length === 0 && (
-                <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-subtle">
-                  No transactions match the current filters.
-                </div>
-              )}
-
-              {groupedByDate.map((group) => (
-                <section key={group.date} className="space-y-1.5">
-                  {/* Quiet Date Header (formatted date + entry count, zero client-side financial math) */}
-                  <div className="flex items-center justify-between px-1.5">
-                    <h3 className="text-[11px] font-medium tracking-wide text-muted tabular-nums">
-                      {fmt.date(group.date)}
-                    </h3>
-                    <span className="text-[10px] text-subtle tabular-nums">
-                      {group.items.length} {group.items.length === 1 ? "entry" : "entries"}
-                    </span>
+          {/* Statement Mode (default) OR Table Mode Fallback */}
+          {viewMode === "statement" ? (
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr] lg:items-start">
+              {/* Left (60% on lg+, full width on <lg) — Grouped Statement Feed */}
+              <div className="space-y-4">
+                {txnsQuery.isLoading && (
+                  <div className="rounded-3xl bg-surface px-5 py-12 text-center text-xs text-muted">
+                    {t("txn.loading")}
                   </div>
+                )}
 
-                  <div className="overflow-hidden rounded-2xl bg-surface divide-y divide-hairline">
-                    {group.items.map((txn) => {
-                      const signed = signedAmountDisplay(txn, fmt.money);
-                      const badge = getCategoryIconBadge(txn.category, txn.transaction_type);
-                      const Icon = badge.icon;
-                      const accountLabel =
-                        txn.from_account_name && txn.to_account_name
-                          ? `${txn.from_account_name} → ${txn.to_account_name}`
-                          : (txn.from_account_name ?? txn.to_account_name ?? "—");
+                {!txnsQuery.isLoading && results.length === 0 && (
+                  <div className="rounded-3xl bg-surface px-5 py-12 text-center text-xs text-subtle">
+                    {t("txn.empty")}
+                  </div>
+                )}
+
+                {!txnsQuery.isLoading && groupedByDate.length > 0 && (
+                  <div className="overflow-hidden rounded-3xl bg-surface">
+                    {groupedByDate.map((group, groupIdx) => {
+                      const summary = dailySummaries[group.date];
+                      const copPart =
+                        summary?.cop_net != null
+                          ? formatDailyNetPart(summary.cop_net, "COP", fmt)
+                          : null;
+                      const usdPart =
+                        summary?.usd_net != null
+                          ? formatDailyNetPart(summary.usd_net, "USD", fmt)
+                          : null;
 
                       return (
-                        <button
-                          key={txn.id}
-                          type="button"
-                          disabled={isOffline}
-                          onClick={() => {
-                            setEditingTxn(txn);
-                            setFormOpen(true);
-                          }}
-                          aria-label={`Edit transaction ${txn.id}`}
-                          className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition duration-150 active:scale-[0.985] active:bg-surface-hover disabled:cursor-default disabled:active:scale-100"
+                        <section
+                          key={group.date}
+                          data-testid={`statement-group-${group.date}`}
+                          className={groupIdx > 0 ? "border-t border-hairline" : ""}
                         >
-                          {/* Leading Tinted Category Icon Tile */}
-                          <span
-                            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${badge.bgClass} ${badge.textClass}`}
-                          >
-                            <Icon className="h-4 w-4 stroke-[1.85]" />
-                          </span>
-
-                          {/* Description + Compact Account/Category Meta */}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-sm font-medium text-ink">
-                                {txn.description || txn.category || txn.transaction_type}
-                              </span>
-                              {txn.currency === "USD" && !txn.fx_rate && (
-                                <span className="shrink-0 rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
-                                  Floating
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted">
-                              <span className="truncate">{accountLabel}</span>
-                              {txn.category && txn.description && (
-                                <>
-                                  <span className="text-subtle">·</span>
-                                  <span className="truncate">{txn.category}</span>
-                                </>
-                              )}
-                              {txn.goal_name && (
-                                <>
-                                  <span className="text-subtle">·</span>
-                                  <span className="text-accent">{txn.goal_name}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Right-Aligned Signed Amount */}
-                          <div className="flex shrink-0 flex-col items-end">
-                            <span
-                              className={`text-sm font-semibold tabular-nums ${signed.toneClass}`}
-                            >
-                              <MoneyDisplay value={signed.text} />
-                            </span>
-                            {txn.currency === "USD" && (
-                              <span className="mt-0.5 text-[11px] text-muted tabular-nums">
-                                {fmt.cop(txn.cop_equivalent)}
-                              </span>
+                          {/* Quiet Uppercase Date Header + Right-Aligned Multi-Currency Daily Net */}
+                          <div className="flex items-center justify-between gap-2 bg-surface-2/45 px-4 py-2.5 sm:px-5">
+                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted tabular-nums">
+                              {formatStatementDateHeader(group.date, language)}
+                            </h3>
+                            {(copPart || usdPart) && (
+                              <div
+                                data-testid={`daily-net-${group.date}`}
+                                className="flex items-center gap-1.5 text-[11px] font-semibold tabular-nums"
+                              >
+                                {copPart && (
+                                  <span className={copPart.toneClass}>{copPart.text}</span>
+                                )}
+                                {copPart && usdPart && <span className="text-subtle">·</span>}
+                                {usdPart && (
+                                  <span className={usdPart.toneClass}>{usdPart.text}</span>
+                                )}
+                              </div>
                             )}
                           </div>
-                        </button>
+
+                          <div className="divide-y divide-hairline">
+                            {group.items.map((txn) => {
+                              const signed = signedAmountDisplay(txn, fmt.money);
+                              const badge = getCategoryIconBadge(
+                                txn.category,
+                                txn.transaction_type,
+                              );
+                              const Icon = badge.icon;
+                              const isSelected = selectedTxn?.id === txn.id;
+                              const localizedType = t(TYPE_KEY_MAP[txn.transaction_type]);
+                              const primaryTitle = txn.description || txn.category || localizedType;
+
+                              const routeLabel =
+                                txn.from_account_name && txn.to_account_name
+                                  ? `${txn.from_account_name} → ${txn.to_account_name}`
+                                  : (txn.from_account_name ?? txn.to_account_name ?? "");
+
+                              const isTransferLike =
+                                txn.transaction_type === "Transfer" ||
+                                txn.transaction_type === "Lend" ||
+                                txn.transaction_type === "Return";
+
+                              const subtextParts: string[] = [];
+                              if (isTransferLike) {
+                                subtextParts.push(localizedType);
+                                if (routeLabel) subtextParts.push(routeLabel);
+                              } else {
+                                if (txn.category) subtextParts.push(txn.category);
+                                if (routeLabel) subtextParts.push(routeLabel);
+                              }
+
+                              return (
+                                <button
+                                  key={txn.id}
+                                  type="button"
+                                  data-testid={`statement-row-${txn.id}`}
+                                  data-selected={isSelected ? "true" : "false"}
+                                  aria-current={isSelected ? "true" : undefined}
+                                  onClick={() => {
+                                    setSelectedTxnId(txn.id);
+                                    if (isBelowLg) {
+                                      setMobileReceiptOpen(true);
+                                    }
+                                  }}
+                                  className={`relative flex w-full items-center gap-3 px-4 py-3 text-left transition duration-150 active:scale-[0.985] sm:px-5 ${
+                                    isSelected
+                                      ? "lg:bg-surface-2 hover:bg-surface-2/80"
+                                      : "hover:bg-surface-hover/55"
+                                  }`}
+                                >
+                                  {/* Inset rounded vertical accent bar on desktop selected row */}
+                                  {isSelected && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="hidden lg:block absolute top-2.5 bottom-2.5 left-1.5 w-1 rounded-full bg-accent"
+                                    />
+                                  )}
+
+                                  {/* Leading Tinted Category/Type Icon Badge */}
+                                  <span
+                                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${badge.bgClass} ${badge.textClass}`}
+                                  >
+                                    <Icon className="h-4 w-4 stroke-[1.85]" />
+                                  </span>
+
+                                  {/* Flipped Human-First Hierarchy */}
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="truncate text-sm font-medium text-ink">
+                                        {primaryTitle}
+                                      </span>
+                                      {txn.currency === "USD" && !txn.fx_rate && (
+                                        <span className="shrink-0 rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                                          Floating
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted">
+                                      {subtextParts.map((part, pIdx) => (
+                                        <span
+                                          key={`${txn.id}-sub-${pIdx}`}
+                                          className="inline-flex items-center gap-1.5 truncate"
+                                        >
+                                          {pIdx > 0 && <span className="text-subtle">·</span>}
+                                          <span className="truncate">{part}</span>
+                                        </span>
+                                      ))}
+                                      {txn.goal_name && (
+                                        <span className="inline-flex rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent">
+                                          {txn.goal_name}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {/* Right-Aligned Amount (+ muted COP equiv on USD only) */}
+                                  <div className="flex shrink-0 flex-col items-end">
+                                    <span
+                                      className={`text-sm font-semibold tabular-nums ${signed.toneClass}`}
+                                    >
+                                      <MoneyDisplay value={signed.text} />
+                                    </span>
+                                    {txn.currency === "USD" && (
+                                      <span className="mt-0.5 text-[11px] text-muted tabular-nums">
+                                        {fmt.cop(txn.cop_equivalent)}
+                                      </span>
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </section>
                       );
                     })}
-                  </div>
-                </section>
-              ))}
 
-              {/* Mobile Pagination */}
-              {totalCount > 0 && (
-                <div className="flex items-center justify-between rounded-2xl bg-surface px-4 py-2.5 text-xs text-muted">
-                  <span className="tabular-nums">
-                    {pageStart}–{pageEnd} of {totalCount}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={offset === 0}
-                      onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                      className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 active:scale-[0.97] disabled:opacity-40"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5" />
-                      Prev
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!data?.next}
-                      onClick={() => setOffset(offset + PAGE_SIZE)}
-                      className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 active:scale-[0.97] disabled:opacity-40"
-                    >
-                      Next
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
+                    {/* Statement Pagination */}
+                    {totalCount > 0 && (
+                      <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-xs text-muted sm:px-5">
+                        <span className="tabular-nums">
+                          {pageStart}–{pageEnd} of {totalCount}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={offset === 0}
+                            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                            className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 active:scale-[0.97] disabled:opacity-40"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            Prev
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!data?.next}
+                            onClick={() => setOffset(offset + PAGE_SIZE)}
+                            className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 active:scale-[0.97] disabled:opacity-40"
+                          >
+                            Next
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+
+              {/* Right (40% on lg+) — Sticky Private-Banking Receipt Inspector */}
+              <div className="hidden lg:block lg:sticky lg:top-6">
+                <TransactionReceiptCard
+                  transaction={selectedTxn}
+                  isOffline={isOffline}
+                  onEdit={(txn) => {
+                    setEditingTxn(txn);
+                    setFormOpen(true);
+                  }}
+                  onDelete={(txn) => openDeleteModal(txn)}
+                />
+              </div>
             </div>
           ) : (
             <div className="overflow-hidden rounded-3xl bg-surface">
@@ -930,6 +1275,50 @@ export function TransactionsPage() {
                 </div>
               </div>
             </div>
+          )}
+
+          {/* Mobile & Tablet Portrait (<lg) Bottom-Sheet Receipt Inspector */}
+          {mobileReceiptPresence.mounted && selectedTxn && (
+            <ModalPortal>
+              <div
+                className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 ${
+                  mobileReceiptPresence.state === "exiting" ? "pointer-events-none" : ""
+                }`}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t("txn.receipt.eyebrow")}
+              >
+                <div
+                  aria-hidden="true"
+                  onClick={() => setMobileReceiptOpen(false)}
+                  className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+                    mobileReceiptPresence.state === "open" ? "opacity-100" : "opacity-0"
+                  }`}
+                />
+                <div
+                  className={`relative z-10 w-full max-w-md max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+                    mobileReceiptPresence.state === "open"
+                      ? "translate-y-0 opacity-100 sm:scale-100"
+                      : "translate-y-8 opacity-0 sm:translate-y-0 sm:scale-[0.96]"
+                  }`}
+                >
+                  <TransactionReceiptCard
+                    transaction={selectedTxn}
+                    isOffline={isOffline}
+                    onClose={() => setMobileReceiptOpen(false)}
+                    onEdit={(txn) => {
+                      setMobileReceiptOpen(false);
+                      setEditingTxn(txn);
+                      setFormOpen(true);
+                    }}
+                    onDelete={(txn) => {
+                      setMobileReceiptOpen(false);
+                      openDeleteModal(txn);
+                    }}
+                  />
+                </div>
+              </div>
+            </ModalPortal>
           )}
 
           {/* Create / Edit Modal */}
