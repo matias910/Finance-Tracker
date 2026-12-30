@@ -1,6 +1,7 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { ArrowLeftRight, Check, Lock, X } from "lucide-react";
 
+import { Collapsible, useAnimatedPresence, type PresenceState } from "../../components/motion";
 import { ApiError } from "../../lib/api";
 import {
   getLastFromAccountId,
@@ -75,8 +76,15 @@ function resolveOppositeCurrencyAccount(
   );
 }
 
-export function QuickLogDrawer({
-  open,
+export function QuickLogDrawer(props: QuickLogDrawerProps) {
+  const { mounted, state } = useAnimatedPresence(props.open, 220);
+
+  if (!mounted) return null;
+
+  return <QuickLogDrawerContent {...props} presenceState={state} />;
+}
+
+function QuickLogDrawerContent({
   onClose,
   accounts,
   goals,
@@ -86,7 +94,8 @@ export function QuickLogDrawer({
   onCreateFxTransfer,
   isSubmitting,
   isOffline = false,
-}: QuickLogDrawerProps) {
+  presenceState,
+}: QuickLogDrawerProps & { presenceState: PresenceState }) {
   const activeAccounts = useMemo(() => {
     const active = accounts.filter((a) => a.is_active);
     return active.length > 0 ? active : accounts;
@@ -124,8 +133,7 @@ export function QuickLogDrawer({
 
   const [error, setError] = useState<string | null>(null);
 
-  if (!open) return null;
-
+  const isVisible = presenceState === "open";
   const today = localIsoDate(0);
   const yesterday = localIsoDate(-1);
 
@@ -307,20 +315,30 @@ export function QuickLogDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs sm:items-center sm:p-4"
+      className={`fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 ${
+        presenceState === "exiting" ? "pointer-events-none" : ""
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-log-title"
     >
-      {/* Backdrop click closes */}
+      {/* Backdrop scrim + click closes */}
       <button
         type="button"
         aria-label="Dismiss quick log"
         onClick={onClose}
-        className="fixed inset-0 -z-10 cursor-default"
+        className={`fixed inset-0 cursor-default bg-black/75 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+          isVisible ? "opacity-100" : "opacity-0"
+        }`}
       />
 
-      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-hairline-strong bg-surface shadow-2xl sm:max-w-lg sm:rounded-3xl">
+      <div
+        className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-hairline-strong bg-surface shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] sm:max-w-lg sm:rounded-3xl ${
+          isVisible
+            ? "translate-y-0 opacity-100 sm:scale-100"
+            : "translate-y-full opacity-95 sm:translate-y-0 sm:scale-[0.96] sm:opacity-0"
+        }`}
+      >
         {/* Drag handle indicator (mobile) */}
         <div className="flex justify-center pt-2 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-hairline-strong" />
@@ -340,7 +358,7 @@ export function QuickLogDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close quick log"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-surface-hover hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.95]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -361,7 +379,7 @@ export function QuickLogDrawer({
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleModeChange(opt.value)}
-                className={`min-h-[36px] rounded-lg px-2 py-1.5 text-xs font-medium transition ${
+                className={`min-h-[36px] rounded-lg px-2 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
                   active
                     ? opt.value === "Expense"
                       ? "bg-expense-soft text-expense ring-1 ring-expense/35"
@@ -385,7 +403,7 @@ export function QuickLogDrawer({
         >
           {/* Amount Hero (Standard Mode) */}
           {!isFxMode ? (
-            <div className="rounded-2xl bg-surface-2 p-4">
+            <div key="ql-hero-standard" className="motion-subtle-fade rounded-2xl bg-surface-2 p-4">
               <div className="flex items-center justify-between">
                 <label htmlFor="ql-amount" className="text-[11px] font-medium text-muted">
                   Amount
@@ -436,7 +454,10 @@ export function QuickLogDrawer({
             </div>
           ) : (
             /* FX Transfer 2-Leg Amounts */
-            <div className="space-y-3 rounded-2xl bg-surface-2 p-4">
+            <div
+              key="ql-hero-fx"
+              className="motion-subtle-fade space-y-3 rounded-2xl bg-surface-2 p-4"
+            >
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-info">
                 <ArrowLeftRight className="h-3.5 w-3.5" />
                 <span>Linked 2-Leg Conversion</span>
@@ -525,7 +546,7 @@ export function QuickLogDrawer({
           </div>
 
           {/* Locked FX Rate (USD standard or FX Transfer) */}
-          {(currency === "USD" || isFxMode) && (
+          <Collapsible open={currency === "USD" || isFxMode}>
             <div className="rounded-lg border border-info/25 bg-info-soft p-3">
               <label
                 htmlFor="ql-fx-rate"
@@ -548,10 +569,10 @@ export function QuickLogDrawer({
                 className="min-h-[40px] w-full rounded-lg border border-hairline-strong bg-surface px-3 py-1.5 text-sm text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
-          )}
+          </Collapsible>
 
           {/* Quick Category Chips (Expense & Income) */}
-          {(mode === "Expense" || mode === "Income") && (
+          <Collapsible open={mode === "Expense" || mode === "Income"}>
             <div>
               <label htmlFor="ql-category" className="mb-1.5 block text-muted">
                 Category
@@ -565,7 +586,7 @@ export function QuickLogDrawer({
                         key={cat}
                         type="button"
                         onClick={() => setCategory(cat)}
-                        className={`inline-flex min-h-[32px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                        className={`inline-flex min-h-[32px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition active:scale-[0.97] ${
                           selected
                             ? "border-accent/40 bg-accent-soft text-positive"
                             : "border-hairline-strong bg-surface-2 text-muted hover:text-ink"
@@ -587,7 +608,7 @@ export function QuickLogDrawer({
                 className="min-h-[40px] w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-1.5 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
               />
             </div>
-          )}
+          </Collapsible>
 
           {/* Date + Quick Chips & Goal */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -681,7 +702,7 @@ export function QuickLogDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl bg-surface px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink"
+            className="min-h-[44px] rounded-xl bg-surface px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
           >
             Cancel
           </button>
@@ -689,7 +710,7 @@ export function QuickLogDrawer({
             type="submit"
             form="quick-log-form"
             disabled={isSubmitting || isOffline}
-            className="min-h-[44px] flex-1 rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+            className="min-h-[44px] flex-1 rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
           >
             {isSubmitting ? "Saving..." : isFxMode ? "Save Linked FX Transfer" : `Save ${mode}`}
           </button>

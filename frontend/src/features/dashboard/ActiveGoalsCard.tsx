@@ -7,14 +7,15 @@ import { DashboardCard } from "./DashboardCard";
 
 interface ActiveGoalsCardProps {
   goals: GoalMetrics[];
+  staggerIndex?: number;
 }
 
-export function ActiveGoalsCard({ goals }: ActiveGoalsCardProps) {
+export function ActiveGoalsCard({ goals, staggerIndex }: ActiveGoalsCardProps) {
   const fmt = useFormatters();
   const t = useT();
 
   return (
-    <DashboardCard title={t("dash.goals")}>
+    <DashboardCard title={t("dash.goals")} staggerIndex={staggerIndex}>
       {goals.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-8 text-xs text-subtle">
           All goals completed.
@@ -60,7 +61,7 @@ export function ActiveGoalsCard({ goals }: ActiveGoalsCardProps) {
                         aria-label={`${goal.name} progress ${fmt.pct(goal.progress_pct, 1)}`}
                       >
                         <div
-                          className="h-full rounded-full bg-accent transition-all"
+                          className="h-full rounded-full bg-accent transition-[width] duration-500 ease-[var(--ease-emphasized)]"
                           style={{ width: clampPctForCss(goal.progress_pct) }}
                         />
                       </div>

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   Bar,
   BarChart,
@@ -9,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { prefersReducedMotion } from "../../components/motion";
 import { useFormatters } from "../../lib/appSettings";
 import { useT } from "../../lib/i18n";
 import { toChartCoordinate } from "../../lib/money";
@@ -19,6 +21,7 @@ interface MonthlyOverviewCardProps {
   rows: MonthlyOverviewRow[];
   granularity: OverviewGranularity;
   onGranularityChange: (granularity: OverviewGranularity) => void;
+  staggerIndex?: number;
 }
 
 interface BarDatum {
@@ -42,22 +45,29 @@ export function MonthlyOverviewCard({
   rows,
   granularity,
   onGranularityChange,
+  staggerIndex,
 }: MonthlyOverviewCardProps) {
   const fmt = useFormatters();
   const t = useT();
-  const data: BarDatum[] = rows.map((r) => ({
-    label: r.label,
-    income: toChartCoordinate(r.income_cop),
-    expenses: toChartCoordinate(r.expenses_cop),
-    income_cop: r.income_cop,
-    expenses_cop: r.expenses_cop,
-    period_start: r.period_start,
-    period_end: r.period_end,
-  }));
+  const animate = !prefersReducedMotion();
+  const data: BarDatum[] = useMemo(
+    () =>
+      rows.map((r) => ({
+        label: r.label,
+        income: toChartCoordinate(r.income_cop),
+        expenses: toChartCoordinate(r.expenses_cop),
+        income_cop: r.income_cop,
+        expenses_cop: r.expenses_cop,
+        period_start: r.period_start,
+        period_end: r.period_end,
+      })),
+    [rows],
+  );
 
   return (
     <DashboardCard
       title={t("dash.monthlyOverview")}
+      staggerIndex={staggerIndex}
       headerRight={
         <select
           aria-label="Overview granularity"
@@ -122,8 +132,24 @@ export function MonthlyOverviewCard({
                   );
                 }}
               />
-              <Bar dataKey="income" name="Income" fill="var(--positive)" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="expenses" name="Expenses" fill="var(--expense)" radius={[4, 4, 0, 0]} />
+              <Bar
+                dataKey="income"
+                name="Income"
+                fill="var(--positive)"
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={animate}
+                animationDuration={420}
+                animationEasing="ease-out"
+              />
+              <Bar
+                dataKey="expenses"
+                name="Expenses"
+                fill="var(--expense)"
+                radius={[4, 4, 0, 0]}
+                isAnimationActive={animate}
+                animationDuration={420}
+                animationEasing="ease-out"
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>

@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 
+import { Collapsible, useAnimatedPresence } from "../../components/motion";
 import { api } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getCategoryIconBadge } from "../../lib/categoryIcons";
@@ -72,6 +73,15 @@ export function TransactionsPage() {
   const [editingTxn, setEditingTxn] = useState<Transaction | null>(null);
   const [fxModalOpen, setFxModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
+  const [lastDeleteTarget, setLastDeleteTarget] = useState<Transaction | null>(null);
+
+  const deletePresence = useAnimatedPresence(deleteTarget !== null, 200);
+  const activeDeleteTarget = deleteTarget ?? lastDeleteTarget;
+
+  const openDeleteModal = (txn: Transaction) => {
+    setLastDeleteTarget(txn);
+    setDeleteTarget(txn);
+  };
 
   const activeFilterCount = [
     txnType,
@@ -194,7 +204,7 @@ export function TransactionsPage() {
             disabled={isOffline}
             title={isOffline ? "Available when online" : "Create linked FX conversion"}
             onClick={() => setFxModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ArrowLeftRight className="h-3.5 w-3.5 text-info" />
             {t("txn.fxTransfer")}
@@ -207,7 +217,7 @@ export function TransactionsPage() {
               setEditingTxn(null);
               setFormOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             {t("txn.newTransaction")}
@@ -250,7 +260,7 @@ export function TransactionsPage() {
             type="button"
             onClick={() => setFiltersOpen((prev) => !prev)}
             aria-expanded={filtersOpen}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition ${
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition active:scale-[0.97] ${
               filtersOpen || activeFilterCount > 0
                 ? "bg-accent-soft text-accent"
                 : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
@@ -267,7 +277,7 @@ export function TransactionsPage() {
         </div>
 
         {/* Collapsible Filter Drawer */}
-        {filtersOpen && (
+        <Collapsible open={filtersOpen}>
           <div className="grid grid-cols-1 gap-2.5 rounded-3xl bg-surface p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <select
               aria-label="Filter by type"
@@ -373,13 +383,13 @@ export function TransactionsPage() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-medium text-muted underline underline-offset-2 transition hover:text-ink"
+                className="text-xs font-medium text-muted underline underline-offset-2 transition hover:text-ink active:scale-[0.97]"
               >
                 {t("txn.clearFilters")}
               </button>
             </div>
           </div>
-        )}
+        </Collapsible>
       </div>
 
       {/* Mobile Date-Grouped Tonal Sections (< md) OR Desktop Table (md+) */}
@@ -429,7 +439,7 @@ export function TransactionsPage() {
                         setFormOpen(true);
                       }}
                       aria-label={`Edit transaction ${txn.id}`}
-                      className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition active:bg-surface-hover disabled:cursor-default"
+                      className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition duration-150 active:scale-[0.985] active:bg-surface-hover disabled:cursor-default disabled:active:scale-100"
                     >
                       {/* Leading Tinted Category Icon Tile */}
                       <span
@@ -496,7 +506,7 @@ export function TransactionsPage() {
                   type="button"
                   disabled={offset === 0}
                   onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                  className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 active:scale-[0.97] disabled:opacity-40"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   Prev
@@ -505,7 +515,7 @@ export function TransactionsPage() {
                   type="button"
                   disabled={!data?.next}
                   onClick={() => setOffset(offset + PAGE_SIZE)}
-                  className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 active:scale-[0.97] disabled:opacity-40"
                 >
                   Next
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -638,9 +648,9 @@ export function TransactionsPage() {
                             type="button"
                             disabled={isOffline}
                             title={isOffline ? "Available when online" : "Delete transaction"}
-                            onClick={() => setDeleteTarget(txn)}
+                            onClick={() => openDeleteModal(txn)}
                             aria-label={`Delete transaction ${txn.id}`}
-                            className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"
+                            className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-35"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -683,95 +693,105 @@ export function TransactionsPage() {
       )}
 
       {/* Create / Edit Modal */}
-      {formOpen && (
-        <TransactionFormModal
-          key={editingTxn ? `edit-${editingTxn.id}` : "new"}
-          open={formOpen}
-          onClose={() => {
-            setFormOpen(false);
-            setEditingTxn(null);
-          }}
-          accounts={accountsQuery.data ?? []}
-          goals={goalsQuery.data ?? []}
-          categories={categoriesQuery.data ?? { expense: [], income: [] }}
-          liveFxRate={fxQuery.data?.rate ?? null}
-          editing={editingTxn}
-          isSubmitting={createMutation.isPending || updateMutation.isPending}
-          isOffline={isOffline}
-          onDelete={
-            editingTxn
-              ? () => {
-                  const target = editingTxn;
-                  setFormOpen(false);
-                  setEditingTxn(null);
-                  setDeleteTarget(target);
-                }
-              : undefined
+      <TransactionFormModal
+        open={formOpen}
+        onClose={() => {
+          setFormOpen(false);
+        }}
+        accounts={accountsQuery.data ?? []}
+        goals={goalsQuery.data ?? []}
+        categories={categoriesQuery.data ?? { expense: [], income: [] }}
+        liveFxRate={fxQuery.data?.rate ?? null}
+        editing={editingTxn}
+        isSubmitting={createMutation.isPending || updateMutation.isPending}
+        isOffline={isOffline}
+        onDelete={
+          editingTxn
+            ? () => {
+                const target = editingTxn;
+                setFormOpen(false);
+                openDeleteModal(target);
+              }
+            : undefined
+        }
+        onSubmit={async (payload) => {
+          if (editingTxn) {
+            await updateMutation.mutateAsync({ id: editingTxn.id, payload });
+          } else {
+            await createMutation.mutateAsync(payload);
           }
-          onSubmit={async (payload) => {
-            if (editingTxn) {
-              await updateMutation.mutateAsync({ id: editingTxn.id, payload });
-            } else {
-              await createMutation.mutateAsync(payload);
-            }
-          }}
-        />
-      )}
+        }}
+      />
 
       {/* FX Transfer Modal */}
-      {fxModalOpen && (
-        <FxTransferModal
-          open={fxModalOpen}
-          onClose={() => setFxModalOpen(false)}
-          accounts={accountsQuery.data ?? []}
-          goals={goalsQuery.data ?? []}
-          liveFxRate={fxQuery.data?.rate ?? null}
-          isSubmitting={fxTransferMutation.isPending}
-          onSubmit={async (payload) => {
-            await fxTransferMutation.mutateAsync(payload);
-          }}
-        />
-      )}
+      <FxTransferModal
+        open={fxModalOpen}
+        onClose={() => setFxModalOpen(false)}
+        accounts={accountsQuery.data ?? []}
+        goals={goalsQuery.data ?? []}
+        liveFxRate={fxQuery.data?.rate ?? null}
+        isSubmitting={fxTransferMutation.isPending}
+        onSubmit={async (payload) => {
+          await fxTransferMutation.mutateAsync(payload);
+        }}
+      />
 
       {/* Delete Confirmation Modal */}
-      {deleteTarget && (
+      {deletePresence.mounted && activeDeleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+            deletePresence.state === "exiting" ? "pointer-events-none" : ""
+          }`}
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl">
+          <div
+            aria-hidden="true"
+            onClick={() => setDeleteTarget(null)}
+            className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+              deletePresence.state === "open" ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          <div
+            className={`relative z-10 w-full max-w-sm rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+              deletePresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+            }`}
+          >
             <h3 className="text-sm font-semibold text-ink">Delete Transaction?</h3>
             <p className="mt-2 text-xs text-muted">
-              Delete {deleteTarget.transaction_type} of{" "}
+              Delete {activeDeleteTarget.transaction_type} of{" "}
               <strong className="text-ink tabular-nums">
-                {fmt.money(deleteTarget.amount, deleteTarget.currency)}
+                {fmt.money(activeDeleteTarget.amount, activeDeleteTarget.currency)}
               </strong>{" "}
-              on {fmt.date(deleteTarget.date)}?
+              on {fmt.date(activeDeleteTarget.date)}?
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-xl bg-surface-2 px-3.5 py-2 text-xs text-muted hover:bg-surface-hover hover:text-ink"
+                className="rounded-xl bg-surface-2 px-3.5 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
               >
                 Cancel
               </button>
-              {deleteTarget.transfer_id && (
+              {activeDeleteTarget.transfer_id && (
                 <button
                   type="button"
                   disabled={deleteMutation.isPending}
-                  onClick={() => deleteMutation.mutate({ id: deleteTarget.id, deleteLinked: true })}
-                  className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
+                  onClick={() =>
+                    deleteMutation.mutate({ id: activeDeleteTarget.id, deleteLinked: true })
+                  }
+                  className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white transition hover:opacity-90 active:scale-[0.97]"
                 >
-                  Delete Linked Pair ({deleteTarget.transfer_id})
+                  Delete Linked Pair ({activeDeleteTarget.transfer_id})
                 </button>
               )}
               <button
                 type="button"
                 disabled={deleteMutation.isPending}
-                onClick={() => deleteMutation.mutate({ id: deleteTarget.id, deleteLinked: false })}
-                className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
+                onClick={() =>
+                  deleteMutation.mutate({ id: activeDeleteTarget.id, deleteLinked: false })
+                }
+                className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white transition hover:opacity-90 active:scale-[0.97]"
               >
                 Delete Row
               </button>

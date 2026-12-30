@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 
+import { useAnimatedPresence } from "../../components/motion";
 import { api } from "../../lib/api";
 import { queryKeys } from "../../lib/queryKeys";
 
@@ -11,24 +12,39 @@ interface HealthModalProps {
 }
 
 export function HealthModal({ open, onClose }: HealthModalProps) {
+  const { mounted, state } = useAnimatedPresence(open, 220);
   const healthQuery = useQuery({
     queryKey: queryKeys.health,
     queryFn: () => api.health(),
     enabled: open,
   });
 
-  if (!open) return null;
+  if (!mounted) return null;
 
+  const isVisible = state === "open";
   const report = healthQuery.data;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        state === "exiting" ? "pointer-events-none" : ""
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="health-modal-title"
     >
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-hairline-strong bg-surface shadow-2xl">
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+          isVisible ? "opacity-100" : "opacity-0"
+        }`}
+      />
+      <div
+        className={`relative z-10 flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-hairline-strong bg-surface shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+          isVisible ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <h2 id="health-modal-title" className="text-base font-semibold text-ink">

@@ -17,6 +17,7 @@ interface CurrentPositionCardProps {
   onUpdateFloor: (newFloorCop: string) => Promise<void>;
   isUpdatingFloor: boolean;
   isOffline?: boolean;
+  staggerIndex?: number;
 }
 
 export function CurrentPositionCard({
@@ -24,6 +25,7 @@ export function CurrentPositionCard({
   onUpdateFloor,
   isUpdatingFloor,
   isOffline = false,
+  staggerIndex,
 }: CurrentPositionCardProps) {
   const fmt = useFormatters();
   const t = useT();
@@ -55,6 +57,7 @@ export function CurrentPositionCard({
   return (
     <DashboardCard
       title={t("dash.currentPosition")}
+      staggerIndex={staggerIndex}
       headerRight={
         <span
           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase ${
@@ -105,11 +108,11 @@ export function CurrentPositionCard({
               aria-label={`Currency mix: COP ${position.cop_share_pct}%, USD ${position.usd_share_pct}%`}
             >
               <div
-                className="bg-accent transition-all"
+                className="bg-accent transition-[width] duration-500 ease-[var(--ease-emphasized)]"
                 style={{ width: clampPctForCss(position.cop_share_pct) }}
               />
               <div
-                className="bg-[#5B82A6] transition-all"
+                className="bg-[#5B82A6] transition-[width] duration-500 ease-[var(--ease-emphasized)]"
                 style={{ width: clampPctForCss(position.usd_share_pct) }}
               />
             </div>

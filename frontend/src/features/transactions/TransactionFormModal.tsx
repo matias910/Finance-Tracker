@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Trash2, X } from "lucide-react";
 
+import { useAnimatedPresence, type PresenceState } from "../../components/motion";
 import { ApiError } from "../../lib/api";
 import type {
   Account,
@@ -36,8 +37,21 @@ function todayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function TransactionFormModal({
-  open,
+export function TransactionFormModal(props: TransactionFormModalProps) {
+  const { mounted, state } = useAnimatedPresence(props.open, 220);
+
+  if (!mounted) return null;
+
+  return (
+    <TransactionFormModalContent
+      key={props.editing ? `edit-${props.editing.id}` : "new"}
+      {...props}
+      presenceState={state}
+    />
+  );
+}
+
+function TransactionFormModalContent({
   onClose,
   accounts,
   goals,
@@ -48,7 +62,8 @@ export function TransactionFormModal({
   onDelete,
   isSubmitting,
   isOffline = false,
-}: TransactionFormModalProps) {
+  presenceState,
+}: TransactionFormModalProps & { presenceState: PresenceState }) {
   const [date, setDate] = useState(editing?.date ?? todayIso());
   const [txnType, setTxnType] = useState<TransactionType>(editing?.transaction_type ?? "Expense");
   const [fromAccountId, setFromAccountId] = useState<string>(
@@ -66,8 +81,7 @@ export function TransactionFormModal({
   const [transferId, setTransferId] = useState(editing?.transfer_id ?? "");
   const [error, setError] = useState<string | null>(null);
 
-  if (!open) return null;
-
+  const isVisible = presenceState === "open";
   const needsFrom = txnType !== "Income";
   const needsTo = txnType !== "Expense";
 
@@ -122,12 +136,25 @@ export function TransactionFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        presenceState === "exiting" ? "pointer-events-none" : ""
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="txn-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-hairline-strong bg-surface p-5 shadow-2xl sm:p-6">
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+          isVisible ? "opacity-100" : "opacity-0"
+        }`}
+      />
+      <div
+        className={`relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-hairline-strong bg-surface p-5 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] sm:p-6 ${
+          isVisible ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-hairline pb-3">
           <h2 id="txn-modal-title" className="text-base font-semibold text-ink">
             {editing ? "Edit Transaction" : "New Transaction"}
@@ -371,7 +398,7 @@ export function TransactionFormModal({
                   disabled={isOffline || isSubmitting}
                   title={isOffline ? "Available when online" : "Delete transaction"}
                   onClick={onDelete}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-expense-soft px-3.5 py-2 text-xs font-medium text-expense transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-expense-soft px-3.5 py-2 text-xs font-medium text-expense transition hover:opacity-85 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete
@@ -382,14 +409,14 @@ export function TransactionFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl bg-surface-2 px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink"
+                className="rounded-xl bg-surface-2 px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || isOffline}
-                className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? "Saving..." : editing ? "Save Changes" : "Create Transaction"}
               </button>

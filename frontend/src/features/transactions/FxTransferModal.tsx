@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { X } from "lucide-react";
 
+import { useAnimatedPresence, type PresenceState } from "../../components/motion";
 import { ApiError } from "../../lib/api";
 import type { Account, FxTransferPayload, GoalMetrics } from "../../lib/types";
 
@@ -19,15 +20,23 @@ function todayIso(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-export function FxTransferModal({
-  open,
+export function FxTransferModal(props: FxTransferModalProps) {
+  const { mounted, state } = useAnimatedPresence(props.open, 220);
+
+  if (!mounted) return null;
+
+  return <FxTransferModalContent {...props} presenceState={state} />;
+}
+
+function FxTransferModalContent({
   onClose,
   accounts,
   goals,
   liveFxRate,
   onSubmit,
   isSubmitting,
-}: FxTransferModalProps) {
+  presenceState,
+}: FxTransferModalProps & { presenceState: PresenceState }) {
   const [date, setDate] = useState(todayIso());
   const [fromAccountId, setFromAccountId] = useState("");
   const [toAccountId, setToAccountId] = useState("");
@@ -38,7 +47,7 @@ export function FxTransferModal({
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  if (!open) return null;
+  const isVisible = presenceState === "open";
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,12 +79,25 @@ export function FxTransferModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+        presenceState === "exiting" ? "pointer-events-none" : ""
+      }`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="fx-transfer-title"
     >
-      <div className="w-full max-w-lg rounded-3xl border border-hairline-strong bg-surface p-5 shadow-2xl sm:p-6">
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className={`fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+          isVisible ? "opacity-100" : "opacity-0"
+        }`}
+      />
+      <div
+        className={`relative z-10 w-full max-w-lg rounded-3xl border border-hairline-strong bg-surface p-5 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] sm:p-6 ${
+          isVisible ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-hairline pb-3">
           <h2 id="fx-transfer-title" className="text-base font-semibold text-ink">
             Linked FX Conversion (COP ↔ USD)
@@ -243,14 +265,14 @@ export function FxTransferModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl bg-surface-2 px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink"
+              className="rounded-xl bg-surface-2 px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
+              className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
             >
               {isSubmitting ? "Creating..." : "Create Linked Pair"}
             </button>

@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 
+import { Collapsible } from "../../components/motion";
 import { api, ApiError } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { invalidateFinanceData } from "../../lib/queryKeys";
@@ -248,7 +249,7 @@ export function ProfilePage() {
             <button
               type="submit"
               disabled={isOffline || changePasswordMutation.isPending}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Lock className="h-3.5 w-3.5" />
               {changePasswordMutation.isPending
@@ -271,7 +272,7 @@ export function ProfilePage() {
             type="button"
             disabled={isOffline || exportingFormat !== null}
             onClick={() => void handleExport("csv")}
-            className="flex items-center gap-3 rounded-2xl bg-surface-2 p-4 text-left transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex items-center gap-3 rounded-2xl bg-surface-2 p-4 text-left transition hover:bg-surface-hover active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
               <FileArchive className="h-4 w-4" />
@@ -288,7 +289,7 @@ export function ProfilePage() {
             type="button"
             disabled={isOffline || exportingFormat !== null}
             onClick={() => void handleExport("json")}
-            className="flex items-center gap-3 rounded-2xl bg-surface-2 p-4 text-left transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex items-center gap-3 rounded-2xl bg-surface-2 p-4 text-left transition hover:bg-surface-hover active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
               <FileJson className="h-4 w-4" />
@@ -341,7 +342,7 @@ export function ProfilePage() {
                   type="button"
                   disabled={isOffline || importMutation.isPending}
                   onClick={() => importMutation.mutate({ file: selectedFile, dryRun: true })}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent-soft px-3.5 py-2.5 text-xs font-medium text-accent transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent-soft px-3.5 py-2.5 text-xs font-medium text-accent transition hover:opacity-85 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {importMutation.isPending ? t("profile.previewing") : t("profile.previewImport")}
                 </button>
@@ -366,85 +367,91 @@ export function ProfilePage() {
             </div>
           )}
 
-          {importReport && (
-            <div className="space-y-3 rounded-2xl bg-surface-2 p-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="flex items-center gap-2 font-medium text-ink">
-                  {importReport.dry_run ? (
-                    <AlertTriangle className="h-4 w-4 text-warning" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 text-positive" />
-                  )}
-                  {importReport.dry_run ? t("profile.dryRunComplete") : t("profile.importComplete")}
-                </span>
-                <span className="rounded-full bg-surface px-2.5 py-0.5 text-[10px] text-muted">
-                  {importReport.detected_format}
-                </span>
-              </div>
+          <Collapsible open={Boolean(importReport)}>
+            {importReport && (
+              <div className="space-y-3 rounded-2xl bg-surface-2 p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-medium text-ink">
+                    {importReport.dry_run ? (
+                      <AlertTriangle className="h-4 w-4 text-warning" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 text-positive" />
+                    )}
+                    {importReport.dry_run
+                      ? t("profile.dryRunComplete")
+                      : t("profile.importComplete")}
+                  </span>
+                  <span className="rounded-full bg-surface px-2.5 py-0.5 text-[10px] text-muted">
+                    {importReport.detected_format}
+                  </span>
+                </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                <div className="rounded-xl bg-surface p-2.5 text-center">
-                  <div className="text-[10px] text-muted">Read</div>
-                  <div className="mt-0.5 font-semibold text-ink tabular-nums">
-                    {importReport.rows_read}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  <div className="rounded-xl bg-surface p-2.5 text-center">
+                    <div className="text-[10px] text-muted">Read</div>
+                    <div className="mt-0.5 font-semibold text-ink tabular-nums">
+                      {importReport.rows_read}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-surface p-2.5 text-center">
+                    <div className="text-[10px] text-muted">Accepted</div>
+                    <div className="mt-0.5 font-semibold text-positive tabular-nums">
+                      {importReport.rows_accepted}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-surface p-2.5 text-center">
+                    <div className="text-[10px] text-muted">Skipped</div>
+                    <div className="mt-0.5 font-semibold text-muted tabular-nums">
+                      {importReport.rows_skipped}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-surface p-2.5 text-center">
+                    <div className="text-[10px] text-muted">Warnings</div>
+                    <div className="mt-0.5 font-semibold text-warning tabular-nums">
+                      {importReport.warning_count}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-surface p-2.5 text-center">
+                    <div className="text-[10px] text-muted">Rejected</div>
+                    <div className="mt-0.5 font-semibold text-expense tabular-nums">
+                      {importReport.rows_rejected}
+                    </div>
                   </div>
                 </div>
-                <div className="rounded-xl bg-surface p-2.5 text-center">
-                  <div className="text-[10px] text-muted">Accepted</div>
-                  <div className="mt-0.5 font-semibold text-positive tabular-nums">
-                    {importReport.rows_accepted}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-surface p-2.5 text-center">
-                  <div className="text-[10px] text-muted">Skipped</div>
-                  <div className="mt-0.5 font-semibold text-muted tabular-nums">
-                    {importReport.rows_skipped}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-surface p-2.5 text-center">
-                  <div className="text-[10px] text-muted">Warnings</div>
-                  <div className="mt-0.5 font-semibold text-warning tabular-nums">
-                    {importReport.warning_count}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-surface p-2.5 text-center">
-                  <div className="text-[10px] text-muted">Rejected</div>
-                  <div className="mt-0.5 font-semibold text-expense tabular-nums">
-                    {importReport.rows_rejected}
-                  </div>
-                </div>
-              </div>
 
-              {importReport.issues.length > 0 && (
-                <ul className="max-h-36 space-y-1 overflow-y-auto rounded-xl bg-surface p-3 text-[11px]">
-                  {importReport.issues.map((issue, idx) => (
-                    <li
-                      key={`${issue.source_file}-${issue.row_number}-${idx}`}
-                      className={issue.status === "rejected" ? "text-expense" : "text-warning"}
+                {importReport.issues.length > 0 && (
+                  <ul className="max-h-36 space-y-1 overflow-y-auto rounded-xl bg-surface p-3 text-[11px]">
+                    {importReport.issues.map((issue, idx) => (
+                      <li
+                        key={`${issue.source_file}-${issue.row_number}-${idx}`}
+                        className={issue.status === "rejected" ? "text-expense" : "text-warning"}
+                      >
+                        <span className="font-medium">
+                          {issue.source_file} #{issue.row_number}:
+                        </span>{" "}
+                        {issue.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {importReport.dry_run && selectedFile && (
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      disabled={isOffline || importMutation.isPending}
+                      onClick={() => importMutation.mutate({ file: selectedFile, dryRun: false })}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      <span className="font-medium">
-                        {issue.source_file} #{issue.row_number}:
-                      </span>{" "}
-                      {issue.message}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {importReport.dry_run && selectedFile && (
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="button"
-                    disabled={isOffline || importMutation.isPending}
-                    onClick={() => importMutation.mutate({ file: selectedFile, dryRun: false })}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {importMutation.isPending ? t("profile.importing") : t("profile.confirmImport")}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+                      {importMutation.isPending
+                        ? t("profile.importing")
+                        : t("profile.confirmImport")}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </Collapsible>
         </div>
       </section>
 
@@ -463,7 +470,7 @@ export function ProfilePage() {
             type="button"
             onClick={handleLogout}
             disabled={logoutMutation.isPending || isOffline}
-            className="inline-flex items-center gap-2 rounded-xl bg-surface-2 px-4 py-2 text-xs font-medium text-ink transition hover:bg-expense-soft hover:text-expense disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-2 rounded-xl bg-surface-2 px-4 py-2 text-xs font-medium text-ink transition hover:bg-expense-soft hover:text-expense active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <LogOut className="h-3.5 w-3.5" />
             {logoutMutation.isPending ? t("profile.signingOut") : t("profile.signOut")}

@@ -6,16 +6,17 @@ import { DashboardCard } from "./DashboardCard";
 
 interface PeriodCashFlowCardProps {
   cashFlow: PeriodCashFlow;
+  staggerIndex?: number;
 }
 
-export function PeriodCashFlowCard({ cashFlow }: PeriodCashFlowCardProps) {
+export function PeriodCashFlowCard({ cashFlow, staggerIndex }: PeriodCashFlowCardProps) {
   const fmt = useFormatters();
   const t = useT();
   const savingsNegative = isNegativeMoney(cashFlow.period_savings_cop);
   const rateNegative = isNegativeMoney(cashFlow.savings_rate_pct);
 
   return (
-    <DashboardCard title={t("dash.periodCashFlow")}>
+    <DashboardCard title={t("dash.periodCashFlow")} staggerIndex={staggerIndex}>
       <div className="grid flex-1 grid-cols-2 gap-2.5">
         {/* Softly Tinted Income KPI Block */}
         <div className="flex flex-col justify-between rounded-2xl bg-positive-soft p-3.5">
@@ -71,11 +72,11 @@ export function PeriodCashFlowCard({ cashFlow }: PeriodCashFlowCardProps) {
               aria-label={`Saved ${cashFlow.saved_share_pct}%, Spent ${cashFlow.spent_share_pct}%`}
             >
               <div
-                className="bg-positive transition-all"
+                className="bg-positive transition-[width] duration-500 ease-[var(--ease-emphasized)]"
                 style={{ width: clampPctForCss(cashFlow.saved_share_pct) }}
               />
               <div
-                className="bg-expense transition-all"
+                className="bg-expense transition-[width] duration-500 ease-[var(--ease-emphasized)]"
                 style={{ width: clampPctForCss(cashFlow.spent_share_pct) }}
               />
             </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import { Collapsible } from "../../components/motion";
 import { api } from "../../lib/api";
 import { useAppSettings, useFormatters } from "../../lib/appSettings";
 import { useT, type TranslationKey } from "../../lib/i18n";
@@ -183,6 +184,7 @@ export function DashboardPage() {
   const dashboardQuery = useQuery({
     queryKey: queryKeys.dashboard(queryParams),
     queryFn: () => api.dashboard(queryParams),
+    placeholderData: keepPreviousData,
   });
 
   const fxRefreshMutation = useMutation({
@@ -224,7 +226,7 @@ export function DashboardPage() {
                 onClick={() => stepMonth(-1)}
                 aria-label={t("dash.period.prevMonth")}
                 title={t("dash.period.prevMonth")}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-ink"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-ink active:scale-[0.94]"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -253,33 +255,12 @@ export function DashboardPage() {
                 disabled={isAtCurrentMonth}
                 aria-label={t("dash.period.nextMonth")}
                 title={t("dash.period.nextMonth")}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-30"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-ink active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             )}
           </div>
-
-          {/* Custom Date Inputs — only shown for manual Custom ranges */}
-          {period === "custom" && !steppedMonth && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <input
-                type="date"
-                aria-label="Custom start date"
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-                className="rounded-full border border-hairline-strong bg-surface px-3 py-1.5 text-xs text-ink tabular-nums focus:border-accent focus:outline-none"
-              />
-              <span className="text-xs text-subtle">–</span>
-              <input
-                type="date"
-                aria-label="Custom end date"
-                value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
-                className="rounded-full border border-hairline-strong bg-surface px-3 py-1.5 text-xs text-ink tabular-nums focus:border-accent focus:outline-none"
-              />
-            </div>
-          )}
 
           {dashboardQuery.isFetching && !dashboardQuery.isLoading && (
             <RefreshCw className="h-3.5 w-3.5 animate-spin text-muted" />
@@ -291,7 +272,7 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => setFxOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-xs transition hover:bg-surface-2"
+            className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-xs transition hover:bg-surface-2 active:scale-[0.97]"
           >
             <span className="text-muted">USD/COP</span>
             <span className="font-semibold text-ink tabular-nums">
@@ -311,26 +292,49 @@ export function DashboardPage() {
         )}
       </div>
 
+      {/* Custom Date Inputs — smoothly revealed for manual Custom ranges */}
+      <Collapsible open={period === "custom" && !steppedMonth}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <input
+            type="date"
+            aria-label="Custom start date"
+            value={customStart}
+            onChange={(e) => setCustomStart(e.target.value)}
+            className="rounded-full border border-hairline-strong bg-surface px-3 py-1.5 text-xs text-ink tabular-nums focus:border-accent focus:outline-none"
+          />
+          <span className="text-xs text-subtle">–</span>
+          <input
+            type="date"
+            aria-label="Custom end date"
+            value={customEnd}
+            onChange={(e) => setCustomEnd(e.target.value)}
+            className="rounded-full border border-hairline-strong bg-surface px-3 py-1.5 text-xs text-ink tabular-nums focus:border-accent focus:outline-none"
+          />
+        </div>
+      </Collapsible>
+
       {/* Calm Integrity Alert Banner — only rendered if an integrity check fails */}
-      {report && report.health.status !== "OK" && (
-        <button
-          type="button"
-          onClick={() => setHealthOpen(true)}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-expense-soft px-4 py-3 text-left text-xs text-expense transition hover:opacity-90"
-        >
-          <span className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>
-              <strong className="font-semibold">{t("dash.integrityWarning")}</strong>{" "}
-              {report.health.failing_check_count} check
-              {report.health.failing_check_count === 1 ? "" : "s"} require attention.
+      <Collapsible open={Boolean(report && report.health.status !== "OK")}>
+        {report && (
+          <button
+            type="button"
+            onClick={() => setHealthOpen(true)}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl bg-expense-soft px-4 py-3 text-left text-xs text-expense transition hover:opacity-90 active:scale-[0.99]"
+          >
+            <span className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                <strong className="font-semibold">{t("dash.integrityWarning")}</strong>{" "}
+                {report.health.failing_check_count} check
+                {report.health.failing_check_count === 1 ? "" : "s"} require attention.
+              </span>
             </span>
-          </span>
-          <span className="shrink-0 font-medium underline underline-offset-2">
-            {t("dash.inspect")}
-          </span>
-        </button>
-      )}
+            <span className="shrink-0 font-medium underline underline-offset-2">
+              {t("dash.inspect")}
+            </span>
+          </button>
+        )}
+      </Collapsible>
 
       {/* Loading / Error states */}
       {dashboardQuery.isLoading && (
@@ -357,9 +361,14 @@ export function DashboardPage() {
 
       {/* Exact 3x3 Dashboard Grid (lg:grid-cols-3 keeps desktop & tablet landscape locked in 3x3) */}
       {report && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div
+          className={`grid grid-cols-1 gap-4 transition-opacity duration-150 md:grid-cols-2 lg:grid-cols-3 ${
+            dashboardQuery.isPlaceholderData ? "opacity-70" : "opacity-100"
+          }`}
+        >
           {/* Row 1 */}
           <CurrentPositionCard
+            staggerIndex={0}
             position={report.current_position}
             onUpdateFloor={async (val) => {
               await floorMutation.mutateAsync(val);
@@ -368,19 +377,26 @@ export function DashboardPage() {
             isOffline={isOffline}
           />
           <CategoryTableCard
+            staggerIndex={1}
             title={t("dash.spendingByCategory")}
             rows={report.spending_by_category}
           />
-          <CategoryTableCard title={t("dash.incomeByCategory")} rows={report.income_by_category} />
+          <CategoryTableCard
+            staggerIndex={2}
+            title={t("dash.incomeByCategory")}
+            rows={report.income_by_category}
+          />
 
           {/* Row 2 */}
-          <NetWorthEvolutionChart points={report.net_worth_evolution} />
+          <NetWorthEvolutionChart staggerIndex={3} points={report.net_worth_evolution} />
           <CategoryBreakdownChart
+            staggerIndex={4}
             title={t("dash.spendingBreakdown")}
             rows={report.spending_by_category}
             variant="spending"
           />
           <CategoryBreakdownChart
+            staggerIndex={5}
             title={t("dash.incomeBreakdown")}
             rows={report.income_by_category}
             variant="income"
@@ -388,12 +404,13 @@ export function DashboardPage() {
 
           {/* Row 3 */}
           <MonthlyOverviewCard
+            staggerIndex={6}
             rows={report.monthly_overview}
             granularity={granularity}
             onGranularityChange={setGranularity}
           />
-          <PeriodCashFlowCard cashFlow={report.period_cash_flow} />
-          <ActiveGoalsCard goals={report.active_goals} />
+          <PeriodCashFlowCard staggerIndex={7} cashFlow={report.period_cash_flow} />
+          <ActiveGoalsCard staggerIndex={8} goals={report.active_goals} />
         </div>
       )}
 

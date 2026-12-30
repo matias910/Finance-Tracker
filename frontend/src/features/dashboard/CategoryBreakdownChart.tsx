@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 
+import { prefersReducedMotion } from "../../components/motion";
 import { useFormatters } from "../../lib/appSettings";
 import { isZeroMoney, toChartCoordinate } from "../../lib/money";
 import type { CategoryBreakdownRow } from "../../lib/types";
@@ -31,6 +33,7 @@ interface CategoryBreakdownChartProps {
   title: string;
   rows: CategoryBreakdownRow[];
   variant: "spending" | "income";
+  staggerIndex?: number;
 }
 
 interface DonutDatum {
@@ -41,21 +44,29 @@ interface DonutDatum {
   color: string;
 }
 
-export function CategoryBreakdownChart({ title, rows, variant }: CategoryBreakdownChartProps) {
+export function CategoryBreakdownChart({
+  title,
+  rows,
+  variant,
+  staggerIndex,
+}: CategoryBreakdownChartProps) {
   const fmt = useFormatters();
-  const palette = variant === "spending" ? SPENDING_PALETTE : INCOME_PALETTE;
-  const nonZero = rows.filter((r) => !isZeroMoney(r.amount_cop));
+  const animate = !prefersReducedMotion();
 
-  const data: DonutDatum[] = nonZero.map((row, idx) => ({
-    category: row.category,
-    value: toChartCoordinate(row.amount_cop),
-    amount_cop: row.amount_cop,
-    pct: row.pct,
-    color: palette[idx % palette.length],
-  }));
+  const data: DonutDatum[] = useMemo(() => {
+    const palette = variant === "spending" ? SPENDING_PALETTE : INCOME_PALETTE;
+    const nonZero = rows.filter((r) => !isZeroMoney(r.amount_cop));
+    return nonZero.map((row, idx) => ({
+      category: row.category,
+      value: toChartCoordinate(row.amount_cop),
+      amount_cop: row.amount_cop,
+      pct: row.pct,
+      color: palette[idx % palette.length],
+    }));
+  }, [rows, variant]);
 
   return (
-    <DashboardCard title={title}>
+    <DashboardCard title={title} staggerIndex={staggerIndex}>
       {data.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-10 text-xs text-subtle">
           No {variant} in this period.
@@ -76,6 +87,9 @@ export function CategoryBreakdownChart({ title, rows, variant }: CategoryBreakdo
                   paddingAngle={2}
                   stroke="var(--surface)"
                   strokeWidth={2}
+                  isAnimationActive={animate}
+                  animationDuration={420}
+                  animationEasing="ease-out"
                 >
                   {data.map((entry) => (
                     <Cell key={entry.category} fill={entry.color} />

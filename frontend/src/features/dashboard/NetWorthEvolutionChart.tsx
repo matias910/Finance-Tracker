@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   Area,
   AreaChart,
@@ -8,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 
+import { prefersReducedMotion } from "../../components/motion";
 import { useFormatters } from "../../lib/appSettings";
 import { useT } from "../../lib/i18n";
 import { toChartCoordinate } from "../../lib/money";
@@ -16,6 +18,7 @@ import { DashboardCard } from "./DashboardCard";
 
 interface NetWorthEvolutionChartProps {
   points: MonthlyNetWorthPoint[];
+  staggerIndex?: number;
 }
 
 interface ChartPoint {
@@ -26,19 +29,24 @@ interface ChartPoint {
   usd_total: string;
 }
 
-export function NetWorthEvolutionChart({ points }: NetWorthEvolutionChartProps) {
+export function NetWorthEvolutionChart({ points, staggerIndex }: NetWorthEvolutionChartProps) {
   const fmt = useFormatters();
   const t = useT();
-  const data: ChartPoint[] = points.map((p) => ({
-    label: p.label,
-    value: toChartCoordinate(p.net_worth_cop),
-    net_worth_cop: p.net_worth_cop,
-    cop_total: p.cop_total,
-    usd_total: p.usd_total,
-  }));
+  const animate = !prefersReducedMotion();
+  const data: ChartPoint[] = useMemo(
+    () =>
+      points.map((p) => ({
+        label: p.label,
+        value: toChartCoordinate(p.net_worth_cop),
+        net_worth_cop: p.net_worth_cop,
+        cop_total: p.cop_total,
+        usd_total: p.usd_total,
+      })),
+    [points],
+  );
 
   return (
-    <DashboardCard title={t("dash.netWorthEvolution")}>
+    <DashboardCard title={t("dash.netWorthEvolution")} staggerIndex={staggerIndex}>
       {data.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-10 text-xs text-subtle">
           No historical data yet.
@@ -90,6 +98,9 @@ export function NetWorthEvolutionChart({ points }: NetWorthEvolutionChartProps) 
                 stroke="var(--accent)"
                 strokeWidth={2}
                 fill="url(#nwEmeraldFade)"
+                isAnimationActive={animate}
+                animationDuration={420}
+                animationEasing="ease-out"
                 dot={{ r: 3, fill: "var(--accent)", stroke: "var(--surface)", strokeWidth: 1.5 }}
                 activeDot={{
                   r: 4.5,

@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 
+import { useAnimatedPresence } from "../../components/motion";
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getAccountTypeIconBadge } from "../../lib/categoryIcons";
@@ -31,6 +32,7 @@ export function AccountsPage() {
   const t = useT();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const modalPresence = useAnimatedPresence(modalOpen, 220);
   const [editing, setEditing] = useState<Account | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -146,7 +148,7 @@ export function AccountsPage() {
           disabled={isOffline}
           title={isOffline ? "Available when online" : "Create new account"}
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Plus className="h-3.5 w-3.5" />
           {t("acc.newAccount")}
@@ -181,7 +183,9 @@ export function AccountsPage() {
             return (
               <div
                 key={acc.id}
-                className={`rounded-2xl bg-surface p-4 ${acc.is_active ? "" : "opacity-65"}`}
+                className={`rounded-2xl bg-surface p-4 transition-transform duration-150 active:scale-[0.99] ${
+                  acc.is_active ? "" : "opacity-65"
+                }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -390,13 +394,26 @@ export function AccountsPage() {
       )}
 
       {/* Create / Edit Modal */}
-      {modalOpen && (
+      {modalPresence.mounted && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+            modalPresence.state === "exiting" ? "pointer-events-none" : ""
+          }`}
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl">
+          <div
+            aria-hidden="true"
+            onClick={() => setModalOpen(false)}
+            className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+              modalPresence.state === "open" ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          <div
+            className={`relative z-10 w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+              modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+            }`}
+          >
             <div className="flex items-center justify-between border-b border-hairline pb-3">
               <h2 className="text-base font-semibold text-ink">
                 {editing ? "Edit Account" : "New Account"}
@@ -518,14 +535,14 @@ export function AccountsPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted hover:bg-surface-hover hover:text-ink"
+                  className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+                  className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
                 >
                   {editing ? "Save Changes" : "Create Account"}
                 </button>

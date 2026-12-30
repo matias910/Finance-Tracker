@@ -6,12 +6,12 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   RefreshCw,
   RotateCcw,
   Send,
 } from "lucide-react";
 
+import { Collapsible } from "../../components/motion";
 import { api } from "../../lib/api";
 import {
   ACCENT_PRESETS,
@@ -224,8 +224,10 @@ export function SettingsPage() {
                   key={opt.value}
                   type="button"
                   onClick={() => setTheme(opt.value)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                    theme === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] active:scale-[0.96] ${
+                    theme === opt.value
+                      ? "bg-accent text-white shadow-xs"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
                   {opt.label}
@@ -256,9 +258,9 @@ export function SettingsPage() {
                     aria-pressed={selected}
                     title={label}
                     onClick={() => setAccent(preset.value)}
-                    className={`relative inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
+                    className={`relative inline-flex h-8 w-8 items-center justify-center rounded-full transition-[transform,opacity,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] active:scale-95 ${
                       selected
-                        ? "ring-2 ring-ink/70 ring-offset-2 ring-offset-surface"
+                        ? "scale-105 ring-2 ring-ink/70 ring-offset-2 ring-offset-surface"
                         : "opacity-85 hover:scale-105 hover:opacity-100"
                     }`}
                     style={{ backgroundColor: preset.swatch }}
@@ -282,8 +284,10 @@ export function SettingsPage() {
                   key={opt.value}
                   type="button"
                   onClick={() => setLanguage(opt.value)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                    language === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] active:scale-[0.96] ${
+                    language === opt.value
+                      ? "bg-accent text-white shadow-xs"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
                   {opt.label}
@@ -304,12 +308,12 @@ export function SettingsPage() {
               aria-label={t("settings.discreetMode")}
               aria-checked={discreetMode}
               onClick={() => setDiscreetMode(!discreetMode)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-[var(--dur-med)] ease-[var(--ease-emphasized)] active:scale-[0.96] ${
                 discreetMode ? "bg-accent" : "bg-track"
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
                   discreetMode ? "translate-x-6" : "translate-x-1"
                 }`}
               />
@@ -333,9 +337,9 @@ export function SettingsPage() {
                   key={opt.value}
                   type="button"
                   onClick={() => setNumberFormat(opt.value)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium tabular-nums transition ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium tabular-nums transition-[background-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] active:scale-[0.96] ${
                     numberFormat === opt.value
-                      ? "bg-accent text-white"
+                      ? "bg-accent text-white shadow-xs"
                       : "text-muted hover:text-ink"
                   }`}
                 >
@@ -353,8 +357,10 @@ export function SettingsPage() {
                   key={opt.value}
                   type="button"
                   onClick={() => setDateFormat(opt.value)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium tabular-nums transition ${
-                    dateFormat === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium tabular-nums transition-[background-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] active:scale-[0.96] ${
+                    dateFormat === opt.value
+                      ? "bg-accent text-white shadow-xs"
+                      : "text-muted hover:text-ink"
                   }`}
                 >
                   {opt.label}
@@ -400,7 +406,7 @@ export function SettingsPage() {
             <button
               type="submit"
               disabled={isOffline || floorMutation.isPending}
-              className="rounded-xl bg-accent px-4 py-2.5 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+              className="rounded-xl bg-accent px-4 py-2.5 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {t("settings.saveFloor")}
             </button>
@@ -530,13 +536,14 @@ export function SettingsPage() {
                   type="button"
                   onClick={() => setChecksExpanded((prev) => !prev)}
                   aria-label="Toggle integrity check details"
-                  className="inline-flex items-center gap-1 rounded-full p-1.5 text-xs text-muted hover:bg-surface-2 hover:text-ink"
+                  aria-expanded={checksExpanded}
+                  className="inline-flex items-center gap-1 rounded-full p-1.5 text-xs text-muted transition hover:bg-surface-2 hover:text-ink active:scale-[0.95]"
                 >
-                  {checksExpanded ? (
-                    <ChevronUp className="h-4 w-4" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4" />
-                  )}
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+                      checksExpanded ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
               )}
             </div>
@@ -560,27 +567,29 @@ export function SettingsPage() {
             </div>
           )}
 
-          {health && checksExpanded && (
-            <ul className="divide-y divide-hairline rounded-2xl bg-surface-2">
-              {health.checks.map((check) => (
-                <li key={check.code} className="flex items-center justify-between px-4 py-2.5">
-                  <span className="flex items-center gap-2 text-ink">
-                    {check.passed ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-positive" />
-                    ) : (
-                      <AlertTriangle className="h-3.5 w-3.5 text-expense" />
-                    )}
-                    {check.label}
-                  </span>
-                  <span
-                    className={`tabular-nums ${check.passed ? "text-positive" : "text-expense"}`}
-                  >
-                    {check.passed ? "0 issues" : `${check.issue_count} issues`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <Collapsible open={Boolean(health && checksExpanded)}>
+            {health && (
+              <ul className="divide-y divide-hairline rounded-2xl bg-surface-2">
+                {health.checks.map((check) => (
+                  <li key={check.code} className="flex items-center justify-between px-4 py-2.5">
+                    <span className="flex items-center gap-2 text-ink">
+                      {check.passed ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-positive" />
+                      ) : (
+                        <AlertTriangle className="h-3.5 w-3.5 text-expense" />
+                      )}
+                      {check.label}
+                    </span>
+                    <span
+                      className={`tabular-nums ${check.passed ? "text-positive" : "text-expense"}`}
+                    >
+                      {check.passed ? "0 issues" : `${check.issue_count} issues`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Collapsible>
         </div>
 
         {/* Google Sheets Mirror */}

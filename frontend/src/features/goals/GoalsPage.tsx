@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Pencil, Plus, Trash2, X } from "lucide-react";
 
+import { useAnimatedPresence } from "../../components/motion";
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getGoalIconBadge } from "../../lib/categoryIcons";
@@ -21,6 +22,7 @@ export function GoalsPage() {
   const t = useT();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const modalPresence = useAnimatedPresence(modalOpen, 220);
   const [editing, setEditing] = useState<GoalMetrics | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -123,7 +125,7 @@ export function GoalsPage() {
           disabled={isOffline}
           title={isOffline ? "Available when online" : "Create new goal"}
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Plus className="h-3.5 w-3.5" />
           {t("goal.newGoal")}
@@ -158,7 +160,9 @@ export function GoalsPage() {
             return (
               <div
                 key={goal.id}
-                className={`rounded-2xl bg-surface p-4 ${completed ? "opacity-75" : ""}`}
+                className={`rounded-2xl bg-surface p-4 transition-transform duration-150 active:scale-[0.99] ${
+                  completed ? "opacity-75" : ""
+                }`}
               >
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex min-w-0 items-center gap-3">
@@ -196,7 +200,7 @@ export function GoalsPage() {
                 {/* Soft Rounded Pill Progress Bar */}
                 <div className="mt-3.5 h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
                   <div
-                    className="h-full rounded-full bg-accent transition-all"
+                    className="h-full rounded-full bg-accent transition-[width] duration-500 ease-[var(--ease-emphasized)]"
                     style={{ width: clampPctForCss(goal.progress_pct) }}
                   />
                 </div>
@@ -339,7 +343,7 @@ export function GoalsPage() {
                         <div className="flex flex-col items-center gap-1">
                           <div className="h-2.5 w-20 overflow-hidden rounded-full bg-surface-3">
                             <div
-                              className="h-full rounded-full bg-accent transition-all"
+                              className="h-full rounded-full bg-accent transition-[width] duration-500 ease-[var(--ease-emphasized)]"
                               style={{ width: clampPctForCss(goal.progress_pct) }}
                             />
                           </div>
@@ -388,13 +392,26 @@ export function GoalsPage() {
       )}
 
       {/* Create / Edit Modal */}
-      {modalOpen && (
+      {modalPresence.mounted && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+            modalPresence.state === "exiting" ? "pointer-events-none" : ""
+          }`}
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl">
+          <div
+            aria-hidden="true"
+            onClick={() => setModalOpen(false)}
+            className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+              modalPresence.state === "open" ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          <div
+            className={`relative z-10 w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+              modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+            }`}
+          >
             <div className="flex items-center justify-between border-b border-hairline pb-3">
               <h2 className="text-base font-semibold text-ink">
                 {editing ? "Edit Goal" : "New Goal"}
@@ -483,14 +500,14 @@ export function GoalsPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted hover:bg-surface-hover hover:text-ink"
+                  className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
+                  className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
                 >
                   {editing ? "Save Changes" : "Create Goal"}
                 </button>

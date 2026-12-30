@@ -37,6 +37,16 @@
   --chart-axis: #78827d;
   --chart-tooltip-bg: #ffffff;
   --track: rgba(15, 23, 20, 0.08);
+
+  /* Material 3 Motion Tokens */
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 150ms;
+  --dur-med: 220ms;
+  --dur-slow: 300ms;
+
   color-scheme: light;
 }
 
@@ -176,4 +186,126 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Material 3 Motion Keyframes */
+@keyframes m3-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m3-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes m3-modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes m3-sheet-enter {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes m3-drawer-enter {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes m3-scrim-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes m3-subtle-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-page-enter {
+  animation: m3-page-enter 180ms var(--ease-decelerate) both;
+}
+
+.motion-card-enter {
+  animation: m3-card-enter var(--dur-med) var(--ease-decelerate) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+.motion-subtle-fade {
+  animation: m3-subtle-fade var(--dur-fast) var(--ease-decelerate) both;
+}
+
+/* Scoped theme/accent color transition — strictly color/surface properties, never layout/transform */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition-property: color, background-color, border-color, fill, stroke !important;
+  transition-duration: 200ms !important;
+  transition-timing-function: var(--ease-standard) !important;
+}
+
+/* Subtle polish when toggling Discreet Mode */
+@keyframes m3-discreet-pulse {
+  0% {
+    opacity: 0.72;
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+html.discreet-transitioning .tabular-nums {
+  animation: m3-discreet-pulse 180ms var(--ease-decelerate) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

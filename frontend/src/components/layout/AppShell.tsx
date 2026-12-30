@@ -25,6 +25,7 @@ import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { FxTransferPayload, TransactionWritePayload } from "../../lib/types";
 import { useLiveSync } from "../../lib/useLiveSync";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
+import { useAnimatedPresence } from "../motion";
 
 const PRIMARY_NAV: {
   to: string;
@@ -74,6 +75,7 @@ export function AppShell() {
 
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const drawerPresence = useAnimatedPresence(mobileDrawerOpen, 220);
 
   // Close mobile drawer on Escape
   useEffect(() => {
@@ -127,6 +129,7 @@ export function AppShell() {
   const pageTitle = titleKey ? t(titleKey) : "Finance Tracker";
   const userInitial = (user?.username?.[0] ?? "U").toUpperCase();
   const showQuickLogFab = shouldShowQuickLogFab(location.pathname);
+  const fabPresence = useAnimatedPresence(showQuickLogFab, 180);
 
   const handleHamburgerClick = () => {
     if (typeof window !== "undefined" && window.innerWidth >= 1024) {
@@ -199,12 +202,12 @@ export function AppShell() {
       {/* Desktop Collapsible Sidebar */}
       <aside
         aria-label="Sidebar navigation"
-        className={`hidden shrink-0 bg-surface transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
+        className={`hidden shrink-0 bg-surface transition-[width,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
           sidebarCollapsed ? "lg:w-[68px]" : "lg:w-[228px]"
         }`}
       >
         <div
-          className={`flex h-14 items-center ${
+          className={`flex h-14 items-center transition-[padding] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
             sidebarCollapsed ? "justify-center px-2" : "gap-2.5 px-5"
           }`}
         >
@@ -221,14 +224,26 @@ export function AppShell() {
       </aside>
 
       {/* Mobile / Tablet Slide-out Navigation Drawer */}
-      {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
+      {drawerPresence.mounted && (
+        <div
+          className={`fixed inset-0 z-50 flex lg:hidden ${
+            drawerPresence.state === "exiting" ? "pointer-events-none" : ""
+          }`}
+          role="dialog"
+          aria-modal="true"
+        >
           <div
-            className="fixed inset-0 bg-black/55 backdrop-blur-[2px] transition-opacity"
+            className={`fixed inset-0 bg-black/55 backdrop-blur-[2px] transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+              drawerPresence.state === "open" ? "opacity-100" : "opacity-0"
+            }`}
             onClick={() => setMobileDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex h-full w-64 max-w-[80vw] flex-col rounded-r-3xl bg-surface shadow-2xl">
+          <aside
+            className={`relative z-10 flex h-full w-64 max-w-[80vw] flex-col rounded-r-3xl bg-surface shadow-2xl transition-transform duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+              drawerPresence.state === "open" ? "translate-x-0" : "-translate-x-full"
+            }`}
+          >
             <div className="flex h-14 items-center justify-between px-5">
               <span className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-ink">
                 <span className="h-2 w-2 rounded-full bg-accent" />
@@ -238,7 +253,7 @@ export function AppShell() {
                 type="button"
                 onClick={() => setMobileDrawerOpen(false)}
                 aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 text-muted transition hover:bg-surface-hover hover:text-ink"
+                className="rounded-lg p-1.5 text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.95]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -261,7 +276,7 @@ export function AppShell() {
                 onClick={handleHamburgerClick}
                 aria-label={t("nav.toggleMenu")}
                 aria-expanded={mobileDrawerOpen || !sidebarCollapsed}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-hover hover:text-ink"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.95]"
               >
                 <Menu className="h-5 w-5 stroke-[1.75]" />
               </button>
@@ -277,7 +292,7 @@ export function AppShell() {
                 aria-label={discreetMode ? t("nav.discreetShow") : t("nav.discreetHide")}
                 aria-pressed={discreetMode}
                 title={discreetMode ? t("nav.discreetShow") : t("nav.discreetHide")}
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition active:scale-[0.95] ${
                   discreetMode
                     ? "bg-accent-soft text-accent"
                     : "text-muted hover:bg-surface-hover hover:text-ink"
@@ -294,7 +309,7 @@ export function AppShell() {
                 to="/profile"
                 aria-label={t("nav.profile")}
                 title={user?.username ? `${t("nav.profile")} (${user.username})` : t("nav.profile")}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-xs font-semibold text-ink transition hover:bg-surface-2 hover:text-accent"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-xs font-semibold text-ink transition hover:bg-surface-2 hover:text-accent active:scale-[0.95]"
               >
                 {userInitial}
               </Link>
@@ -320,43 +335,47 @@ export function AppShell() {
         )}
 
         <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 sm:pb-24">
-          <Outlet />
+          <div key={location.pathname} className="motion-page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 
       {/* Refined "+" Quick-Log FAB (hidden on /profile and /settings) */}
-      {showQuickLogFab && (
+      {fabPresence.mounted && (
         <button
           type="button"
           onClick={() => setQuickLogOpen(true)}
           disabled={isOffline}
           aria-label={isOffline ? t("nav.quickLogOffline") : t("nav.quickLog")}
           title={isOffline ? t("nav.offlineTitle") : t("nav.quickLog")}
-          className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--accent)_34%,transparent)] transition hover:scale-[1.03] hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7"
+          className={`fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--accent)_34%,transparent)] transition-[transform,opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] hover:scale-[1.03] hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7 ${
+            fabPresence.state === "open"
+              ? "scale-100 opacity-100"
+              : "pointer-events-none scale-75 opacity-0"
+          }`}
         >
           <Plus className="h-6 w-6 stroke-[2.25]" />
         </button>
       )}
 
       {/* Unified Quick-Log Bottom Sheet / Drawer */}
-      {quickLogOpen && !isOffline && (
-        <QuickLogDrawer
-          open={quickLogOpen}
-          onClose={() => setQuickLogOpen(false)}
-          accounts={accountsQuery.data ?? []}
-          goals={goalsQuery.data ?? []}
-          categories={categoriesQuery.data ?? { expense: [], income: [] }}
-          liveFxRate={fxQuery.data?.rate ?? null}
-          isSubmitting={createTxnMutation.isPending || createFxTransferMutation.isPending}
-          isOffline={isOffline}
-          onCreateTransaction={async (payload) => {
-            await createTxnMutation.mutateAsync(payload);
-          }}
-          onCreateFxTransfer={async (payload) => {
-            await createFxTransferMutation.mutateAsync(payload);
-          }}
-        />
-      )}
+      <QuickLogDrawer
+        open={quickLogOpen && !isOffline}
+        onClose={() => setQuickLogOpen(false)}
+        accounts={accountsQuery.data ?? []}
+        goals={goalsQuery.data ?? []}
+        categories={categoriesQuery.data ?? { expense: [], income: [] }}
+        liveFxRate={fxQuery.data?.rate ?? null}
+        isSubmitting={createTxnMutation.isPending || createFxTransferMutation.isPending}
+        isOffline={isOffline}
+        onCreateTransaction={async (payload) => {
+          await createTxnMutation.mutateAsync(payload);
+        }}
+        onCreateFxTransfer={async (payload) => {
+          await createFxTransferMutation.mutateAsync(payload);
+        }}
+      />
     </div>
   );
 }

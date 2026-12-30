@@ -7,13 +7,14 @@ import { DashboardCard } from "./DashboardCard";
 interface CategoryTableCardProps {
   title: string;
   rows: CategoryBreakdownRow[];
+  staggerIndex?: number;
 }
 
-export function CategoryTableCard({ title, rows }: CategoryTableCardProps) {
+export function CategoryTableCard({ title, rows, staggerIndex }: CategoryTableCardProps) {
   const fmt = useFormatters();
 
   return (
-    <DashboardCard title={title}>
+    <DashboardCard title={title} staggerIndex={staggerIndex}>
       {rows.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-8 text-xs text-subtle">
           No categories recorded yet.

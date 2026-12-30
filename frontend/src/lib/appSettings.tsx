@@ -37,6 +37,35 @@ export const ACCENT_PRESETS: { value: AccentPreset; swatch: string }[] = [
 
 const VALID_ACCENTS = new Set<string>(ACCENT_PRESETS.map((p) => p.value));
 
+let themeTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+let discreetTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+
+function triggerRootTransitionClass(
+  className: "theme-transitioning" | "discreet-transitioning",
+  durationMs: number,
+): void {
+  if (typeof document === "undefined" || import.meta.env.MODE === "test") return;
+  const root = document.documentElement;
+  if (className === "theme-transitioning") {
+    if (themeTransitionTimer !== null) clearTimeout(themeTransitionTimer);
+    root.classList.add(className);
+    themeTransitionTimer = setTimeout(() => {
+      root.classList.remove(className);
+      themeTransitionTimer = null;
+    }, durationMs);
+  } else {
+    if (discreetTransitionTimer !== null) clearTimeout(discreetTransitionTimer);
+    root.classList.remove(className);
+    // Restart animation cleanly if toggled rapidly
+    void root.offsetWidth;
+    root.classList.add(className);
+    discreetTransitionTimer = setTimeout(() => {
+      root.classList.remove(className);
+      discreetTransitionTimer = null;
+    }, durationMs);
+  }
+}
+
 const KEYS = {
   theme: "ft:theme",
   accent: "ft:accent",
@@ -195,11 +224,13 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   }, [language]);
 
   const setTheme = useCallback((next: ThemePreference) => {
+    triggerRootTransitionClass("theme-transitioning", 220);
     setThemeState(next);
     writeStorage(KEYS.theme, next);
   }, []);
 
   const setAccent = useCallback((next: AccentPreset) => {
+    triggerRootTransitionClass("theme-transitioning", 220);
     setAccentState(next);
     writeStorage(KEYS.accent, next);
   }, []);
@@ -210,11 +241,13 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setDiscreetMode = useCallback((enabled: boolean) => {
+    triggerRootTransitionClass("discreet-transitioning", 200);
     setDiscreetState(enabled);
     writeStorage(KEYS.discreet, String(enabled));
   }, []);
 
   const toggleDiscreetMode = useCallback(() => {
+    triggerRootTransitionClass("discreet-transitioning", 200);
     setDiscreetState((prev) => {
       const next = !prev;
       writeStorage(KEYS.discreet, String(next));
