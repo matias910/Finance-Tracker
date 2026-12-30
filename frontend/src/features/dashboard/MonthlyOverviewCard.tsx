@@ -63,7 +63,7 @@ export function MonthlyOverviewCard({
           aria-label="Overview granularity"
           value={granularity}
           onChange={(e) => onGranularityChange(e.target.value as OverviewGranularity)}
-          className="rounded-full border border-hairline-strong bg-surface-2 px-2.5 py-0.5 text-[10px] font-medium text-ink focus:border-accent focus:outline-none"
+          className="rounded-full bg-surface-2 px-3 py-1 text-[10px] font-medium text-ink transition hover:bg-surface-3 focus:outline-none"
         >
           {GRANULARITY_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -108,7 +108,7 @@ export function MonthlyOverviewCard({
                   if (!active || !payload?.length) return null;
                   const row = payload[0].payload as BarDatum;
                   return (
-                    <div className="rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
+                    <div className="rounded-2xl border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
                       <div className="font-medium text-muted">{row.label}</div>
                       <div className="mt-1 flex items-center justify-between gap-4 text-positive tabular-nums">
                         <span>Income</span>
@@ -122,8 +122,8 @@ export function MonthlyOverviewCard({
                   );
                 }}
               />
-              <Bar dataKey="income" name="Income" fill="#07895D" radius={[3, 3, 0, 0]} />
-              <Bar dataKey="expenses" name="Expenses" fill="#D96B6B" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="income" name="Income" fill="var(--positive)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="expenses" name="Expenses" fill="var(--expense)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

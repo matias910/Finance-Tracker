@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -15,6 +15,7 @@ import {
 
 import { api } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
+import { getCategoryIconBadge } from "../../lib/categoryIcons";
 import { useT } from "../../lib/i18n";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { FxTransferPayload, Transaction, TransactionWritePayload } from "../../lib/types";
@@ -26,11 +27,11 @@ import { TransactionFormModal } from "./TransactionFormModal";
 const PAGE_SIZE = 50;
 
 const TYPE_BADGE: Record<string, string> = {
-  Income: "bg-accent-soft text-positive border-accent/25",
-  Expense: "bg-expense-soft text-expense border-expense/25",
-  Transfer: "bg-info-soft text-info border-info/25",
-  Lend: "bg-warning-soft text-warning border-warning/25",
-  Return: "bg-accent-soft text-positive border-accent/25",
+  Income: "bg-positive-soft text-positive",
+  Expense: "bg-expense-soft text-expense",
+  Transfer: "bg-info-soft text-info",
+  Lend: "bg-warning-soft text-warning",
+  Return: "bg-positive-soft text-positive",
 };
 
 function signedAmountDisplay(
@@ -159,16 +160,29 @@ export function TransactionsPage() {
   };
 
   const data = txnsQuery.data;
-  const results = data?.results ?? [];
+  const results = useMemo(() => data?.results ?? [], [data?.results]);
   const totalCount = data?.count ?? 0;
   const pageStart = totalCount === 0 ? 0 : offset + 1;
   const pageEnd = Math.min(offset + PAGE_SIZE, totalCount);
 
+  const groupedByDate = useMemo(() => {
+    const groups: { date: string; items: Transaction[] }[] = [];
+    for (const txn of results) {
+      const last = groups[groups.length - 1];
+      if (last && last.date === txn.date) {
+        last.items.push(txn);
+      } else {
+        groups.push({ date: txn.date, items: [txn] });
+      }
+    }
+    return groups;
+  }, [results]);
+
   return (
     <div className="space-y-4">
-      {/* Compact Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted tabular-nums">
+      {/* Compact Header Action Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 py-0.5">
+        <p className="text-xs font-medium text-muted tabular-nums">
           {txnsQuery.isLoading
             ? "Loading..."
             : `${totalCount} ${totalCount === 1 ? "entry" : "entries"}`}
@@ -180,7 +194,7 @@ export function TransactionsPage() {
             disabled={isOffline}
             title={isOffline ? "Available when online" : "Create linked FX conversion"}
             onClick={() => setFxModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-surface px-3 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ArrowLeftRight className="h-3.5 w-3.5 text-info" />
             {t("txn.fxTransfer")}
@@ -193,7 +207,7 @@ export function TransactionsPage() {
               setEditingTxn(null);
               setFormOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             {t("txn.newTransaction")}
@@ -205,7 +219,7 @@ export function TransactionsPage() {
       <div className="space-y-2.5">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-subtle" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-3.5 w-3.5 -translate-y-1/2 text-subtle" />
             <input
               type="text"
               aria-label="Search transactions"
@@ -215,7 +229,7 @@ export function TransactionsPage() {
                 setSearch(e.target.value);
                 setOffset(0);
               }}
-              className="w-full rounded-lg border border-hairline-strong bg-surface py-2 pr-8 pl-9 text-xs text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
+              className="w-full rounded-full border border-hairline-strong bg-surface py-2.5 pr-9 pl-9 text-xs text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
             />
             {search && (
               <button
@@ -225,7 +239,7 @@ export function TransactionsPage() {
                   setSearch("");
                   setOffset(0);
                 }}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-subtle hover:text-ink"
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-subtle hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -236,10 +250,10 @@ export function TransactionsPage() {
             type="button"
             onClick={() => setFiltersOpen((prev) => !prev)}
             aria-expanded={filtersOpen}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition ${
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition ${
               filtersOpen || activeFilterCount > 0
-                ? "border-accent/40 bg-accent-soft text-accent"
-                : "border-hairline-strong bg-surface text-muted hover:text-ink"
+                ? "bg-accent-soft text-accent"
+                : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
             }`}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -254,7 +268,7 @@ export function TransactionsPage() {
 
         {/* Collapsible Filter Drawer */}
         {filtersOpen && (
-          <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-hairline bg-surface p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 rounded-3xl bg-surface p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <select
               aria-label="Filter by type"
               value={txnType}
@@ -368,102 +382,112 @@ export function TransactionsPage() {
         )}
       </div>
 
-      {/* Mobile Stacked List Cards (< md) OR Desktop Table (md+) */}
+      {/* Mobile Date-Grouped Tonal Sections (< md) OR Desktop Table (md+) */}
       {isMobile ? (
-        <div className="space-y-2.5">
+        <div className="space-y-4">
           {txnsQuery.isLoading && (
-            <div className="rounded-xl border border-hairline bg-surface px-4 py-8 text-center text-xs text-muted">
+            <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
               Loading transactions...
             </div>
           )}
 
           {!txnsQuery.isLoading && results.length === 0 && (
-            <div className="rounded-xl border border-hairline bg-surface px-4 py-8 text-center text-xs text-subtle">
+            <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-subtle">
               No transactions match the current filters.
             </div>
           )}
 
-          {results.map((txn) => {
-            const signed = signedAmountDisplay(txn, fmt.money);
-            const accountLabel =
-              txn.from_account_name && txn.to_account_name
-                ? `${txn.from_account_name} → ${txn.to_account_name}`
-                : (txn.from_account_name ?? txn.to_account_name ?? "—");
-
-            return (
-              <div
-                key={txn.id}
-                className="flex items-start justify-between gap-3 rounded-xl border border-hairline bg-surface p-3.5 transition active:bg-surface-hover"
-              >
-                <button
-                  type="button"
-                  disabled={isOffline}
-                  onClick={() => {
-                    setEditingTxn(txn);
-                    setFormOpen(true);
-                  }}
-                  aria-label={`Edit transaction ${txn.id}`}
-                  className="min-w-0 flex-1 text-left disabled:cursor-default"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium text-ink">
-                      {txn.description || txn.category || txn.transaction_type}
-                    </span>
-                    {txn.currency === "USD" && !txn.fx_rate && (
-                      <span className="shrink-0 rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
-                        Floating
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
-                    {txn.category && <span>{txn.category}</span>}
-                    {txn.category && <span className="text-subtle">·</span>}
-                    <span className="truncate">{accountLabel}</span>
-                    {txn.goal_name && (
-                      <>
-                        <span className="text-subtle">·</span>
-                        <span className="text-accent">{txn.goal_name}</span>
-                      </>
-                    )}
-                  </div>
-                  <div className="mt-1 flex items-center gap-2 text-[11px] text-subtle tabular-nums">
-                    <span>{fmt.date(txn.date)}</span>
-                    <span
-                      className={`inline-flex rounded border px-1.5 py-0.2 text-[10px] font-medium ${
-                        TYPE_BADGE[txn.transaction_type] ?? "border-hairline text-muted"
-                      }`}
-                    >
-                      {txn.transaction_type}
-                    </span>
-                  </div>
-                </button>
-
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className={`text-sm font-semibold tabular-nums ${signed.toneClass}`}>
-                    {signed.text}
-                  </span>
-                  {txn.currency === "USD" && (
-                    <span className="text-[11px] text-muted tabular-nums">
-                      {fmt.cop(txn.cop_equivalent)}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    disabled={isOffline}
-                    onClick={() => setDeleteTarget(txn)}
-                    aria-label={`Delete transaction ${txn.id}`}
-                    className="mt-1 rounded p-1 text-subtle transition hover:bg-surface-hover hover:text-expense disabled:opacity-35"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+          {groupedByDate.map((group) => (
+            <section key={group.date} className="space-y-1.5">
+              {/* Quiet Date Header (formatted date + entry count, zero client-side financial math) */}
+              <div className="flex items-center justify-between px-1.5">
+                <h3 className="text-[11px] font-medium tracking-wide text-muted tabular-nums">
+                  {fmt.date(group.date)}
+                </h3>
+                <span className="text-[10px] text-subtle tabular-nums">
+                  {group.items.length} {group.items.length === 1 ? "entry" : "entries"}
+                </span>
               </div>
-            );
-          })}
+
+              <div className="overflow-hidden rounded-2xl bg-surface divide-y divide-hairline">
+                {group.items.map((txn) => {
+                  const signed = signedAmountDisplay(txn, fmt.money);
+                  const badge = getCategoryIconBadge(txn.category, txn.transaction_type);
+                  const Icon = badge.icon;
+                  const accountLabel =
+                    txn.from_account_name && txn.to_account_name
+                      ? `${txn.from_account_name} → ${txn.to_account_name}`
+                      : (txn.from_account_name ?? txn.to_account_name ?? "—");
+
+                  return (
+                    <button
+                      key={txn.id}
+                      type="button"
+                      disabled={isOffline}
+                      onClick={() => {
+                        setEditingTxn(txn);
+                        setFormOpen(true);
+                      }}
+                      aria-label={`Edit transaction ${txn.id}`}
+                      className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition active:bg-surface-hover disabled:cursor-default"
+                    >
+                      {/* Leading Tinted Category Icon Tile */}
+                      <span
+                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${badge.bgClass} ${badge.textClass}`}
+                      >
+                        <Icon className="h-4 w-4 stroke-[1.85]" />
+                      </span>
+
+                      {/* Description + Compact Account/Category Meta */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-ink">
+                            {txn.description || txn.category || txn.transaction_type}
+                          </span>
+                          {txn.currency === "USD" && !txn.fx_rate && (
+                            <span className="shrink-0 rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                              Floating
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted">
+                          <span className="truncate">{accountLabel}</span>
+                          {txn.category && txn.description && (
+                            <>
+                              <span className="text-subtle">·</span>
+                              <span className="truncate">{txn.category}</span>
+                            </>
+                          )}
+                          {txn.goal_name && (
+                            <>
+                              <span className="text-subtle">·</span>
+                              <span className="text-accent">{txn.goal_name}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Right-Aligned Signed Amount */}
+                      <div className="flex shrink-0 flex-col items-end">
+                        <span className={`text-sm font-semibold tabular-nums ${signed.toneClass}`}>
+                          {signed.text}
+                        </span>
+                        {txn.currency === "USD" && (
+                          <span className="mt-0.5 text-[11px] text-muted tabular-nums">
+                            {fmt.cop(txn.cop_equivalent)}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
 
           {/* Mobile Pagination */}
           {totalCount > 0 && (
-            <div className="flex items-center justify-between rounded-xl border border-hairline bg-surface px-3.5 py-2.5 text-xs text-muted">
+            <div className="flex items-center justify-between rounded-2xl bg-surface px-4 py-2.5 text-xs text-muted">
               <span className="tabular-nums">
                 {pageStart}–{pageEnd} of {totalCount}
               </span>
@@ -472,7 +496,7 @@ export function TransactionsPage() {
                   type="button"
                   disabled={offset === 0}
                   onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-hairline-strong px-2.5 py-1 hover:bg-surface-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 disabled:opacity-40"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   Prev
@@ -481,7 +505,7 @@ export function TransactionsPage() {
                   type="button"
                   disabled={!data?.next}
                   onClick={() => setOffset(offset + PAGE_SIZE)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-hairline-strong px-2.5 py-1 hover:bg-surface-hover disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 disabled:opacity-40"
                 >
                   Next
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -491,7 +515,7 @@ export function TransactionsPage() {
           )}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
+        <div className="overflow-hidden rounded-3xl bg-surface">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
@@ -526,15 +550,17 @@ export function TransactionsPage() {
 
                 {results.map((txn) => {
                   const signed = signedAmountDisplay(txn, fmt.money);
+                  const badge = getCategoryIconBadge(txn.category, txn.transaction_type);
+                  const Icon = badge.icon;
                   return (
                     <tr key={txn.id} className="transition hover:bg-surface-hover/50">
-                      <td className="whitespace-nowrap px-4 py-2.5 text-muted tabular-nums">
+                      <td className="whitespace-nowrap px-4 py-3 text-muted tabular-nums">
                         {fmt.date(txn.date)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
+                      <td className="whitespace-nowrap px-3 py-3">
                         <span
-                          className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-medium ${
-                            TYPE_BADGE[txn.transaction_type] ?? "border-hairline text-muted"
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            TYPE_BADGE[txn.transaction_type] ?? "bg-surface-2 text-muted"
                           }`}
                         >
                           {txn.transaction_type}
@@ -543,26 +569,39 @@ export function TransactionsPage() {
                           <span className="ml-1.5 text-[10px] text-subtle">{txn.transfer_id}</span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-ink/90">
+                      <td className="px-3 py-3 text-ink/90">
                         {txn.from_account_name && txn.to_account_name
                           ? `${txn.from_account_name} → ${txn.to_account_name}`
                           : (txn.from_account_name ?? txn.to_account_name ?? "—")}
                       </td>
-                      <td className="max-w-xs px-3 py-2.5">
-                        <div className="font-medium text-ink">{txn.category || "—"}</div>
-                        {txn.description && (
-                          <div className="truncate text-[11px] text-muted">{txn.description}</div>
-                        )}
+                      <td className="max-w-xs px-3 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badge.bgClass} ${badge.textClass}`}
+                          >
+                            <Icon className="h-3.5 w-3.5 stroke-[1.85]" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-ink">
+                              {txn.category || "—"}
+                            </div>
+                            {txn.description && (
+                              <div className="truncate text-[11px] text-muted">
+                                {txn.description}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-muted">
+                      <td className="whitespace-nowrap px-3 py-3 text-muted">
                         {txn.goal_name ?? "—"}
                       </td>
                       <td
-                        className={`whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums ${signed.toneClass}`}
+                        className={`whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums ${signed.toneClass}`}
                       >
                         {signed.text}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
                         {txn.currency === "USD" ? (
                           txn.fx_rate ? (
                             <span className="text-muted" title="Locked FX rate">
@@ -577,10 +616,10 @@ export function TransactionsPage() {
                           <span className="text-subtle">—</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right text-muted tabular-nums">
+                      <td className="whitespace-nowrap px-3 py-3 text-right text-muted tabular-nums">
                         {fmt.cop(txn.cop_equivalent)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
@@ -591,7 +630,7 @@ export function TransactionsPage() {
                               setFormOpen(true);
                             }}
                             aria-label={`Edit transaction ${txn.id}`}
-                            className="rounded p-1.5 text-muted transition hover:bg-surface-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
+                            className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -601,7 +640,7 @@ export function TransactionsPage() {
                             title={isOffline ? "Available when online" : "Delete transaction"}
                             onClick={() => setDeleteTarget(txn)}
                             aria-label={`Delete transaction ${txn.id}`}
-                            className="rounded p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"
+                            className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -615,7 +654,7 @@ export function TransactionsPage() {
           </div>
 
           {/* Pagination */}
-          <div className="flex items-center justify-between border-t border-hairline px-4 py-2.5 text-xs text-muted">
+          <div className="flex items-center justify-between border-t border-hairline px-4 py-3 text-xs text-muted">
             <span className="tabular-nums">
               Showing {pageStart}–{pageEnd} of {totalCount}
             </span>
@@ -624,7 +663,7 @@ export function TransactionsPage() {
                 type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                className="inline-flex items-center gap-1 rounded-lg border border-hairline-strong px-2.5 py-1 transition hover:bg-surface-hover disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 Prev
@@ -633,7 +672,7 @@ export function TransactionsPage() {
                 type="button"
                 disabled={!data?.next}
                 onClick={() => setOffset(offset + PAGE_SIZE)}
-                className="inline-flex items-center gap-1 rounded-lg border border-hairline-strong px-2.5 py-1 transition hover:bg-surface-hover disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 transition hover:bg-surface-3 disabled:opacity-40"
               >
                 Next
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -658,6 +697,17 @@ export function TransactionsPage() {
           liveFxRate={fxQuery.data?.rate ?? null}
           editing={editingTxn}
           isSubmitting={createMutation.isPending || updateMutation.isPending}
+          isOffline={isOffline}
+          onDelete={
+            editingTxn
+              ? () => {
+                  const target = editingTxn;
+                  setFormOpen(false);
+                  setEditingTxn(null);
+                  setDeleteTarget(target);
+                }
+              : undefined
+          }
           onSubmit={async (payload) => {
             if (editingTxn) {
               await updateMutation.mutateAsync({ id: editingTxn.id, payload });
@@ -690,7 +740,7 @@ export function TransactionsPage() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-sm rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
+          <div className="w-full max-w-sm rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl">
             <h3 className="text-sm font-semibold text-ink">Delete Transaction?</h3>
             <p className="mt-2 text-xs text-muted">
               Delete {deleteTarget.transaction_type} of{" "}
@@ -703,7 +753,7 @@ export function TransactionsPage() {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg border border-hairline-strong px-3 py-1.5 text-xs text-muted hover:bg-surface-hover hover:text-ink"
+                className="rounded-xl bg-surface-2 px-3.5 py-2 text-xs text-muted hover:bg-surface-hover hover:text-ink"
               >
                 Cancel
               </button>
@@ -712,7 +762,7 @@ export function TransactionsPage() {
                   type="button"
                   disabled={deleteMutation.isPending}
                   onClick={() => deleteMutation.mutate({ id: deleteTarget.id, deleteLinked: true })}
-                  className="rounded-lg bg-expense px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                  className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
                 >
                   Delete Linked Pair ({deleteTarget.transfer_id})
                 </button>
@@ -721,7 +771,7 @@ export function TransactionsPage() {
                 type="button"
                 disabled={deleteMutation.isPending}
                 onClick={() => deleteMutation.mutate({ id: deleteTarget.id, deleteLinked: false })}
-                className="rounded-lg bg-expense px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
               >
                 Delete Row
               </button>

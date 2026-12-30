@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 
 import { ApiError } from "../../lib/api";
 import type {
@@ -21,7 +21,9 @@ interface TransactionFormModalProps {
   liveFxRate: string | null;
   editing: Transaction | null;
   onSubmit: (payload: TransactionWritePayload) => Promise<void>;
+  onDelete?: () => void;
   isSubmitting: boolean;
+  isOffline?: boolean;
 }
 
 const TXN_TYPES: TransactionType[] = ["Expense", "Income", "Transfer", "Lend", "Return"];
@@ -43,7 +45,9 @@ export function TransactionFormModal({
   liveFxRate,
   editing,
   onSubmit,
+  onDelete,
   isSubmitting,
+  isOffline = false,
 }: TransactionFormModalProps) {
   const [date, setDate] = useState(editing?.date ?? todayIso());
   const [txnType, setTxnType] = useState<TransactionType>(editing?.transaction_type ?? "Expense");
@@ -123,7 +127,7 @@ export function TransactionFormModal({
       aria-modal="true"
       aria-labelledby="txn-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-hairline-strong bg-surface p-5 shadow-2xl sm:p-6">
         <div className="flex items-center justify-between border-b border-hairline pb-3">
           <h2 id="txn-modal-title" className="text-base font-semibold text-ink">
             {editing ? "Edit Transaction" : "New Transaction"}
@@ -132,7 +136,7 @@ export function TransactionFormModal({
             type="button"
             onClick={onClose}
             aria-label="Close transaction modal"
-            className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
+            className="rounded-full p-1.5 text-muted hover:bg-surface-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -359,21 +363,37 @@ export function TransactionFormModal({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-hairline-strong px-4 py-2 text-xs font-medium text-muted hover:bg-surface-hover hover:text-ink"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
-            >
-              {isSubmitting ? "Saving..." : editing ? "Save Changes" : "Create Transaction"}
-            </button>
+          <div className="flex items-center justify-between gap-2 pt-3">
+            <div>
+              {editing && onDelete && (
+                <button
+                  type="button"
+                  disabled={isOffline || isSubmitting}
+                  title={isOffline ? "Available when online" : "Delete transaction"}
+                  onClick={onDelete}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-expense-soft px-3.5 py-2 text-xs font-medium text-expense transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl bg-surface-2 px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting || isOffline}
+                className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isSubmitting ? "Saving..." : editing ? "Save Changes" : "Create Transaction"}
+              </button>
+            </div>
           </div>
         </form>
       </div>

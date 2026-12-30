@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -13,16 +14,32 @@ import {
 
 import { api } from "../../lib/api";
 import {
+  ACCENT_PRESETS,
   useAppSettings,
   useFormatters,
+  type AccentPreset,
   type LanguagePreference,
   type ThemePreference,
 } from "../../lib/appSettings";
-import { useT } from "../../lib/i18n";
-import type { DateFormatPreference, NumberFormatPreference } from "../../lib/money";
+import { useT, type TranslationKey } from "../../lib/i18n";
+import {
+  formatDecimalInputDisplay,
+  parseDecimalInputToApiString,
+  type DateFormatPreference,
+  type NumberFormatPreference,
+} from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { SheetsTestPingResponse } from "../../lib/types";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
+
+const ACCENT_LABEL_KEY: Record<AccentPreset, TranslationKey> = {
+  emerald: "settings.accent.emerald",
+  slate: "settings.accent.slate",
+  sage: "settings.accent.sage",
+  terracotta: "settings.accent.terracotta",
+  indigo: "settings.accent.indigo",
+  graphite: "settings.accent.graphite",
+};
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
@@ -32,6 +49,8 @@ export function SettingsPage() {
   const {
     theme,
     setTheme,
+    accent,
+    setAccent,
     language,
     setLanguage,
     discreetMode,
@@ -123,18 +142,29 @@ export function SettingsPage() {
       }),
   });
 
-  const effectiveFloor = floorDraft ?? settingsQuery.data?.net_worth_floor_cop ?? "";
+  const formattedStoredFloor = settingsQuery.data?.net_worth_floor_cop
+    ? formatDecimalInputDisplay(settingsQuery.data.net_worth_floor_cop, numberFormat)
+    : "";
+  const effectiveFloor = floorDraft ?? formattedStoredFloor;
+
+  const handleFloorBlur = () => {
+    if (floorDraft === null) return;
+    const parsed = parseDecimalInputToApiString(floorDraft, numberFormat);
+    if (parsed) {
+      setFloorDraft(formatDecimalInputDisplay(parsed, numberFormat));
+    }
+  };
 
   const handleFloorSubmit = (e: FormEvent) => {
     e.preventDefault();
     setFloorMsg(null);
     setFloorErr(null);
-    const cleaned = effectiveFloor.trim();
-    if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) {
+    const parsed = parseDecimalInputToApiString(effectiveFloor, numberFormat);
+    if (!parsed) {
       setFloorErr("Enter a valid non-negative COP amount.");
       return;
     }
-    floorMutation.mutate(cleaned);
+    floorMutation.mutate(parsed);
   };
 
   const handleFxOverrideSubmit = (e: FormEvent) => {
@@ -175,124 +205,166 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      {/* Appearance & Language */}
-      <section className="rounded-xl border border-hairline bg-surface p-5 sm:p-6">
+      {/* Appearance, Accent, Language & Privacy */}
+      <section className="rounded-3xl bg-surface p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("settings.appearance")}
         </p>
 
-        {/* Theme */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-medium text-ink">{t("settings.theme")}</p>
-            <p className="text-xs text-muted">{t("settings.themeDesc")}</p>
+        <div className="mt-4 divide-y divide-hairline">
+          {/* Theme */}
+          <div className="flex flex-col gap-3 pb-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">{t("settings.theme")}</p>
+              <p className="text-xs text-muted">{t("settings.themeDesc")}</p>
+            </div>
+            <div className="inline-flex shrink-0 self-start rounded-full bg-surface-2 p-1 sm:self-auto">
+              {themeOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setTheme(opt.value)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    theme === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="inline-flex rounded-lg border border-hairline bg-surface-2 p-1">
-            {themeOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setTheme(opt.value)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  theme === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
 
-        {/* Language */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-5">
-          <div>
-            <p className="text-sm font-medium text-ink">{t("settings.language")}</p>
-            <p className="text-xs text-muted">{t("settings.languageDesc")}</p>
+          {/* Accent Color */}
+          <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">{t("settings.accent")}</p>
+              <p className="text-xs text-muted">{t("settings.accentDesc")}</p>
+            </div>
+            <div
+              role="group"
+              aria-label={t("settings.accent")}
+              className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto"
+            >
+              {ACCENT_PRESETS.map((preset) => {
+                const selected = accent === preset.value;
+                const label = t(ACCENT_LABEL_KEY[preset.value]);
+                return (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    aria-label={label}
+                    aria-pressed={selected}
+                    title={label}
+                    onClick={() => setAccent(preset.value)}
+                    className={`relative inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
+                      selected
+                        ? "ring-2 ring-ink/70 ring-offset-2 ring-offset-surface"
+                        : "opacity-85 hover:scale-105 hover:opacity-100"
+                    }`}
+                    style={{ backgroundColor: preset.swatch }}
+                  >
+                    {selected && <Check className="h-3.5 w-3.5 stroke-[2.5] text-white" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="inline-flex rounded-lg border border-hairline bg-surface-2 p-1">
-            {langOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setLanguage(opt.value)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  language === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
 
-        {/* Discreet Mode */}
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-hairline pt-5">
-          <div>
-            <p className="text-sm font-medium text-ink">{t("settings.discreetMode")}</p>
-            <p className="text-xs text-muted">{t("settings.discreetDesc")}</p>
+          {/* Language */}
+          <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">{t("settings.language")}</p>
+              <p className="text-xs text-muted">{t("settings.languageDesc")}</p>
+            </div>
+            <div className="inline-flex shrink-0 self-start rounded-full bg-surface-2 p-1 sm:self-auto">
+              {langOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setLanguage(opt.value)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    language === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-label={t("settings.discreetMode")}
-            aria-checked={discreetMode}
-            onClick={() => setDiscreetMode(!discreetMode)}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-              discreetMode ? "bg-accent" : "bg-track"
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                discreetMode ? "translate-x-6" : "translate-x-1"
+
+          {/* Discreet Mode */}
+          <div className="flex items-center justify-between gap-4 pt-5">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">{t("settings.discreetMode")}</p>
+              <p className="text-xs text-muted">{t("settings.discreetDesc")}</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label={t("settings.discreetMode")}
+              aria-checked={discreetMode}
+              onClick={() => setDiscreetMode(!discreetMode)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
+                discreetMode ? "bg-accent" : "bg-track"
               }`}
-            />
-          </button>
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                  discreetMode ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
         </div>
       </section>
 
       {/* Number & Date Formatting */}
-      <section className="rounded-xl border border-hairline bg-surface p-5 sm:p-6">
+      <section className="rounded-3xl bg-surface p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("settings.formatting")}
         </p>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-medium text-ink">{t("settings.numberFormat")}</p>
-          <div className="inline-flex rounded-lg border border-hairline bg-surface-2 p-1">
-            {numOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setNumberFormat(opt.value)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium tabular-nums transition ${
-                  numberFormat === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+        <div className="mt-4 divide-y divide-hairline">
+          <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-medium text-ink">{t("settings.numberFormat")}</p>
+            <div className="inline-flex shrink-0 self-start rounded-full bg-surface-2 p-1 sm:self-auto">
+              {numOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setNumberFormat(opt.value)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium tabular-nums transition ${
+                    numberFormat === opt.value
+                      ? "bg-accent text-white"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-medium text-ink">{t("settings.dateFormat")}</p>
+            <div className="inline-flex shrink-0 self-start rounded-full bg-surface-2 p-1 sm:self-auto">
+              {dateOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setDateFormat(opt.value)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium tabular-nums transition ${
+                    dateFormat === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-          <p className="text-sm font-medium text-ink">{t("settings.dateFormat")}</p>
-          <div className="inline-flex rounded-lg border border-hairline bg-surface-2 p-1">
-            {dateOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setDateFormat(opt.value)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium tabular-nums transition ${
-                  dateFormat === opt.value ? "bg-accent text-white" : "text-muted hover:text-ink"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface-2 px-3.5 py-2.5 text-xs text-muted">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-xs text-muted">
           <span>{t("settings.preview")}</span>
           <span className="font-medium text-ink tabular-nums">
             {fmt.cop("12500000")} · {fmt.usd("1234.50")} · {fmt.date("2026-12-30")}
@@ -301,7 +373,7 @@ export function SettingsPage() {
       </section>
 
       {/* Financial Preferences (Net Worth Floor + USD/COP FX) */}
-      <section className="rounded-xl border border-hairline bg-surface p-5 sm:p-6">
+      <section className="rounded-3xl bg-surface p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("settings.financial")}
         </p>
@@ -322,12 +394,13 @@ export function SettingsPage() {
                 setFloorDraft(e.target.value);
                 setFloorMsg(null);
               }}
-              className="flex-1 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none disabled:opacity-50"
+              onBlur={handleFloorBlur}
+              className="flex-1 rounded-xl border border-hairline-strong bg-surface-2 px-3.5 py-2.5 text-ink tabular-nums focus:border-accent focus:outline-none disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={isOffline || floorMutation.isPending}
-              className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+              className="rounded-xl bg-accent px-4 py-2.5 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
               {t("settings.saveFloor")}
             </button>
@@ -371,7 +444,7 @@ export function SettingsPage() {
               type="button"
               disabled={isOffline || fxRefreshMutation.isPending}
               onClick={() => fxRefreshMutation.mutate()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${fxRefreshMutation.isPending ? "animate-spin" : ""}`}
@@ -384,7 +457,7 @@ export function SettingsPage() {
                 type="button"
                 disabled={isOffline || fxClearMutation.isPending}
                 onClick={() => fxClearMutation.mutate()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs font-medium text-warning transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-warning-soft px-3.5 py-2 text-xs font-medium text-warning transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 {t("settings.clearOverride")}
@@ -401,12 +474,12 @@ export function SettingsPage() {
               disabled={isOffline || fxOverrideMutation.isPending}
               value={fxOverrideInput}
               onChange={(e) => setFxOverrideInput(e.target.value)}
-              className="flex-1 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink placeholder:text-subtle tabular-nums focus:border-accent focus:outline-none disabled:opacity-50"
+              className="flex-1 rounded-xl border border-hairline-strong bg-surface-2 px-3.5 py-2.5 text-ink placeholder:text-subtle tabular-nums focus:border-accent focus:outline-none disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={isOffline || fxOverrideMutation.isPending}
-              className="rounded-lg border border-hairline-strong bg-surface-2 px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+              className="rounded-xl bg-surface-2 px-4 py-2.5 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
               {t("settings.applyOverride")}
             </button>
@@ -416,7 +489,7 @@ export function SettingsPage() {
       </section>
 
       {/* System Integrity & Google Sheets Mirror */}
-      <section className="rounded-xl border border-hairline bg-surface p-5 sm:p-6">
+      <section className="rounded-3xl bg-surface p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("settings.systemStatus")}
         </p>
@@ -430,7 +503,7 @@ export function SettingsPage() {
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                     health.status === "OK"
-                      ? "bg-accent-soft text-positive"
+                      ? "bg-positive-soft text-positive"
                       : "bg-expense-soft text-expense"
                   }`}
                 >
@@ -444,7 +517,7 @@ export function SettingsPage() {
                 type="button"
                 disabled={isOffline || healthQuery.isFetching}
                 onClick={() => void healthQuery.refetch()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${healthQuery.isFetching ? "animate-spin" : ""}`}
@@ -457,7 +530,7 @@ export function SettingsPage() {
                   type="button"
                   onClick={() => setChecksExpanded((prev) => !prev)}
                   aria-label="Toggle integrity check details"
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-muted hover:text-ink"
+                  className="inline-flex items-center gap-1 rounded-full p-1.5 text-xs text-muted hover:bg-surface-2 hover:text-ink"
                 >
                   {checksExpanded ? (
                     <ChevronUp className="h-4 w-4" />
@@ -470,7 +543,7 @@ export function SettingsPage() {
           </div>
 
           {health && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface-2 px-3.5 py-2.5 text-[11px] text-muted">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-[11px] text-muted">
               <span>
                 {health.checks.filter((c) => c.passed).length}/{health.checks.length} checks passing
                 · Missing locked FX (USD):{" "}
@@ -488,9 +561,9 @@ export function SettingsPage() {
           )}
 
           {health && checksExpanded && (
-            <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-surface-2">
+            <ul className="divide-y divide-hairline rounded-2xl bg-surface-2">
               {health.checks.map((check) => (
-                <li key={check.code} className="flex items-center justify-between px-3.5 py-2">
+                <li key={check.code} className="flex items-center justify-between px-4 py-2.5">
                   <span className="flex items-center gap-2 text-ink">
                     {check.passed ? (
                       <CheckCircle2 className="h-3.5 w-3.5 text-positive" />
@@ -518,7 +591,7 @@ export function SettingsPage() {
               {!sheetsStatusQuery.isLoading && (
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                    sheetsConfigured ? "bg-accent-soft text-positive" : "bg-surface-2 text-muted"
+                    sheetsConfigured ? "bg-positive-soft text-positive" : "bg-surface-2 text-muted"
                   }`}
                 >
                   {sheetsConfigured
@@ -532,7 +605,7 @@ export function SettingsPage() {
               type="button"
               disabled={isOffline || !sheetsConfigured || sheetsPingMutation.isPending}
               onClick={() => sheetsPingMutation.mutate()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-1.5 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-surface-2 px-3.5 py-1.5 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Send className="h-3.5 w-3.5" />
               {sheetsPingMutation.isPending
@@ -544,10 +617,8 @@ export function SettingsPage() {
           {pingResult && (
             <div
               role="status"
-              className={`rounded-lg border px-3 py-2 text-xs ${
-                pingResult.ok
-                  ? "border-accent/30 bg-accent-soft text-positive"
-                  : "border-expense/30 bg-expense-soft text-expense"
+              className={`rounded-2xl px-3.5 py-2.5 text-xs ${
+                pingResult.ok ? "bg-positive-soft text-positive" : "bg-expense-soft text-expense"
               }`}
             >
               {pingResult.detail}

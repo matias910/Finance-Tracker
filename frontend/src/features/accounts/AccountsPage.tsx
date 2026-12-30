@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
+import { getAccountTypeIconBadge } from "../../lib/categoryIcons";
 import { useT } from "../../lib/i18n";
 import { isNegativeMoney } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
@@ -145,7 +146,7 @@ export function AccountsPage() {
           disabled={isOffline}
           title={isOffline ? "Available when online" : "Create new account"}
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Plus className="h-3.5 w-3.5" />
           {t("acc.newAccount")}
@@ -168,42 +169,49 @@ export function AccountsPage() {
       {isMobile ? (
         <div className="space-y-2.5">
           {accountsQuery.isLoading && (
-            <div className="rounded-xl border border-hairline bg-surface px-4 py-8 text-center text-xs text-muted">
+            <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
               Loading accounts...
             </div>
           )}
 
           {accounts.map((acc) => {
             const neg = isNegativeMoney(acc.current_balance);
+            const badge = getAccountTypeIconBadge(acc.account_type);
+            const Icon = badge.icon;
             return (
               <div
                 key={acc.id}
-                className={`rounded-xl border border-hairline bg-surface p-4 ${
-                  acc.is_active ? "" : "opacity-65"
-                }`}
+                className={`rounded-2xl bg-surface p-4 ${acc.is_active ? "" : "opacity-65"}`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-ink">{acc.name}</span>
-                      {!acc.is_active && (
-                        <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted">
-                          Archived
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${badge.bgClass} ${badge.textClass}`}
+                    >
+                      <Icon className="h-4 w-4 stroke-[1.85]" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-ink">{acc.name}</span>
+                        {!acc.is_active && (
+                          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted">
+                            Archived
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
+                        <span>{acc.account_type}</span>
+                        <span className="text-subtle">·</span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
+                            acc.currency === "USD"
+                              ? "bg-info-soft text-info"
+                              : "bg-positive-soft text-positive"
+                          }`}
+                        >
+                          {acc.currency}
                         </span>
-                      )}
-                    </div>
-                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
-                      <span>{acc.account_type}</span>
-                      <span className="text-subtle">·</span>
-                      <span
-                        className={`rounded px-1.5 py-0.2 text-[10px] font-semibold ${
-                          acc.currency === "USD"
-                            ? "bg-info-soft text-info"
-                            : "bg-accent-soft text-positive"
-                        }`}
-                      >
-                        {acc.currency}
-                      </span>
+                      </div>
                     </div>
                   </div>
 
@@ -217,7 +225,7 @@ export function AccountsPage() {
                     </div>
                     <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-muted">
                       {acc.is_available && (
-                        <span className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-positive">
+                        <span className="rounded-full bg-positive-soft px-2 py-0.5 font-medium text-positive">
                           Liquid
                         </span>
                       )}
@@ -240,7 +248,7 @@ export function AccountsPage() {
                       disabled={isOffline}
                       onClick={() => openEdit(acc)}
                       aria-label={`Edit account ${acc.name}`}
-                      className="rounded p-1 text-muted hover:bg-surface-hover hover:text-accent disabled:opacity-35"
+                      className="rounded-full p-1.5 text-muted hover:bg-surface-hover hover:text-accent disabled:opacity-35"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -249,7 +257,7 @@ export function AccountsPage() {
                       disabled={isOffline}
                       onClick={() => deleteMutation.mutate(acc.id)}
                       aria-label={`Delete account ${acc.name}`}
-                      className="rounded p-1 text-muted hover:bg-surface-hover hover:text-expense disabled:opacity-35"
+                      className="rounded-full p-1.5 text-muted hover:bg-surface-hover hover:text-expense disabled:opacity-35"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -260,7 +268,7 @@ export function AccountsPage() {
           })}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
+        <div className="overflow-hidden rounded-3xl bg-surface">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
@@ -286,6 +294,8 @@ export function AccountsPage() {
 
                 {accounts.map((acc) => {
                   const neg = isNegativeMoney(acc.current_balance);
+                  const badge = getAccountTypeIconBadge(acc.account_type);
+                  const Icon = badge.icon;
                   return (
                     <tr
                       key={acc.id}
@@ -294,12 +304,19 @@ export function AccountsPage() {
                       }`}
                     >
                       <td className="px-4 py-3 font-medium">
-                        {acc.name}
-                        {!acc.is_active && (
-                          <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted">
-                            Archived
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badge.bgClass} ${badge.textClass}`}
+                          >
+                            <Icon className="h-3.5 w-3.5 stroke-[1.85]" />
                           </span>
-                        )}
+                          <span>{acc.name}</span>
+                          {!acc.is_active && (
+                            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted">
+                              Archived
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-3 py-3 text-muted">{acc.account_type}</td>
                       <td className="px-3 py-3 text-center">
@@ -307,7 +324,7 @@ export function AccountsPage() {
                           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             acc.currency === "USD"
                               ? "bg-info-soft text-info"
-                              : "bg-accent-soft text-positive"
+                              : "bg-positive-soft text-positive"
                           }`}
                         >
                           {acc.currency}
@@ -347,7 +364,7 @@ export function AccountsPage() {
                             title={isOffline ? "Available when online" : "Edit account"}
                             onClick={() => openEdit(acc)}
                             aria-label={`Edit account ${acc.name}`}
-                            className="rounded p-1.5 text-muted transition hover:bg-surface-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
+                            className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -357,7 +374,7 @@ export function AccountsPage() {
                             title={isOffline ? "Available when online" : "Delete account"}
                             onClick={() => deleteMutation.mutate(acc.id)}
                             aria-label={`Delete account ${acc.name}`}
-                            className="rounded p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"
+                            className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -379,7 +396,7 @@ export function AccountsPage() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
+          <div className="w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-hairline pb-3">
               <h2 className="text-base font-semibold text-ink">
                 {editing ? "Edit Account" : "New Account"}

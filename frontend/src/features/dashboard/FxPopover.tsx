@@ -54,7 +54,7 @@ export function FxPopover({
       aria-modal="true"
       aria-label="USD/COP FX Rate Controls"
     >
-      <div className="w-full max-w-sm rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
+      <div className="w-full max-w-sm rounded-3xl border border-hairline-strong bg-surface p-5 shadow-2xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-ink">USD/COP Valuation Rate</h3>
           <button
@@ -67,7 +67,7 @@ export function FxPopover({
           </button>
         </div>
 
-        <div className="mt-3.5 rounded-lg border border-hairline bg-surface-2 p-3.5 text-xs">
+        <div className="mt-3.5 rounded-2xl bg-surface-2 p-3.5 text-xs">
           <div className="flex items-baseline justify-between">
             <span className="text-muted">Active Rate</span>
             <span className="text-base font-semibold text-positive tabular-nums">
@@ -100,7 +100,7 @@ export function FxPopover({
             type="button"
             disabled={isBusy || isOffline}
             onClick={() => onRefresh()}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-surface-2 px-3 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh Live
@@ -134,7 +134,7 @@ export function FxPopover({
             <button
               type="submit"
               disabled={isBusy || isOffline}
-              className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               Apply
             </button>

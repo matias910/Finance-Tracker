@@ -75,7 +75,7 @@ export function FxTransferModal({
       aria-modal="true"
       aria-labelledby="fx-transfer-title"
     >
-      <div className="w-full max-w-lg rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
+      <div className="w-full max-w-lg rounded-3xl border border-hairline-strong bg-surface p-5 shadow-2xl sm:p-6">
         <div className="flex items-center justify-between border-b border-hairline pb-3">
           <h2 id="fx-transfer-title" className="text-base font-semibold text-ink">
             Linked FX Conversion (COP ↔ USD)
@@ -84,7 +84,7 @@ export function FxTransferModal({
             type="button"
             onClick={onClose}
             aria-label="Close FX transfer modal"
-            className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
+            className="rounded-full p-1.5 text-muted hover:bg-surface-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -243,14 +243,14 @@ export function FxTransferModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-hairline-strong px-4 py-2 text-xs font-medium text-muted hover:bg-surface-hover hover:text-ink"
+              className="rounded-xl bg-surface-2 px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
+              className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
             >
               {isSubmitting ? "Creating..." : "Create Linked Pair"}
             </button>

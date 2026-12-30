@@ -28,7 +28,7 @@ export function HealthModal({ open, onClose }: HealthModalProps) {
       aria-modal="true"
       aria-labelledby="health-modal-title"
     >
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-hairline-strong bg-surface shadow-2xl">
+      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-hairline-strong bg-surface shadow-2xl">
         <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <h2 id="health-modal-title" className="text-base font-semibold text-ink">
@@ -92,7 +92,7 @@ export function HealthModal({ open, onClose }: HealthModalProps) {
 
               {/* Category reconciliations */}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="flex items-center justify-between rounded-lg border border-hairline bg-surface-2 px-3 py-2.5 text-xs">
+                <div className="flex items-center justify-between rounded-2xl bg-surface-2 px-3.5 py-2.5 text-xs">
                   <span className="text-muted">Expense Category Reconciliation</span>
                   <span
                     className={
@@ -104,7 +104,7 @@ export function HealthModal({ open, onClose }: HealthModalProps) {
                     {report.expense_category_reconciliation_ok ? "PASS" : "FAIL"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between rounded-lg border border-hairline bg-surface-2 px-3 py-2.5 text-xs">
+                <div className="flex items-center justify-between rounded-2xl bg-surface-2 px-3.5 py-2.5 text-xs">
                   <span className="text-muted">Income Category Reconciliation</span>
                   <span
                     className={
@@ -123,7 +123,7 @@ export function HealthModal({ open, onClose }: HealthModalProps) {
                 <h3 className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
                   Integrity Checks ({report.checks.length})
                 </h3>
-                <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-surface-2">
+                <ul className="divide-y divide-hairline rounded-2xl bg-surface-2">
                   {report.checks.map((check) => (
                     <li key={check.code} className="px-3.5 py-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">

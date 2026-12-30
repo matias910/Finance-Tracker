@@ -3,7 +3,12 @@ import { Check, Pencil, X } from "lucide-react";
 
 import { useFormatters } from "../../lib/appSettings";
 import { useT } from "../../lib/i18n";
-import { clampPctForCss, isNegativeMoney } from "../../lib/money";
+import {
+  clampPctForCss,
+  formatDecimalInputDisplay,
+  isNegativeMoney,
+  parseDecimalInputToApiString,
+} from "../../lib/money";
 import type { CurrentPosition } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
 
@@ -23,7 +28,9 @@ export function CurrentPositionCard({
   const fmt = useFormatters();
   const t = useT();
   const [editingFloor, setEditingFloor] = useState(false);
-  const [floorInput, setFloorInput] = useState(position.net_worth_floor_cop);
+  const [floorInput, setFloorInput] = useState(() =>
+    formatDecimalInputDisplay(position.net_worth_floor_cop, fmt.numberFormat),
+  );
   const [floorError, setFloorError] = useState<string | null>(null);
 
   const bufferNegative = isNegativeMoney(position.buffer_cop);
@@ -32,13 +39,13 @@ export function CurrentPositionCard({
   const handleFloorSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setFloorError(null);
-    const cleaned = floorInput.trim();
-    if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) {
+    const parsed = parseDecimalInputToApiString(floorInput, fmt.numberFormat);
+    if (!parsed) {
       setFloorError("Enter a valid non-negative COP amount.");
       return;
     }
     try {
-      await onUpdateFloor(cleaned);
+      await onUpdateFloor(parsed);
       setEditingFloor(false);
     } catch {
       setFloorError("Failed to update floor.");
@@ -51,25 +58,25 @@ export function CurrentPositionCard({
       headerRight={
         <span
           className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase ${
-            isSafe ? "bg-accent-soft text-positive" : "bg-expense-soft text-expense"
+            isSafe ? "bg-positive-soft text-positive" : "bg-expense-soft text-expense"
           }`}
         >
           {position.floor_status}
         </span>
       }
     >
-      <div className="flex flex-1 flex-col justify-between gap-4">
-        {/* Hero Net Worth */}
-        <div>
+      <div className="flex flex-1 flex-col justify-between gap-5">
+        {/* Open Hero Net Worth */}
+        <div className="pt-0.5">
           <div className="text-[11px] font-medium text-muted">Net Worth</div>
-          <div className="mt-1 text-2xl font-semibold tracking-tight text-ink tabular-nums xl:text-[28px]">
+          <div className="mt-1 text-3xl font-semibold tracking-tight text-ink tabular-nums xl:text-[32px]">
             {fmt.cop(position.net_worth_cop)}
           </div>
-          <div className="mt-0.5 text-[11px] text-subtle">COP Equivalent</div>
+          <div className="mt-1 text-[11px] text-subtle">COP Equivalent</div>
         </div>
 
-        {/* COP / USD Split & Micro-Bar */}
-        <div className="rounded-lg border border-hairline bg-surface-2 p-3">
+        {/* Borderless Tonal COP / USD Split & Soft Pill Bar */}
+        <div className="rounded-2xl bg-surface-2 p-3.5">
           <div className="grid grid-cols-3 gap-2">
             <div>
               <div className="text-[10px] uppercase tracking-wider text-muted">COP</div>
@@ -93,7 +100,7 @@ export function CurrentPositionCard({
 
           <div className="mt-3">
             <div
-              className="flex h-1.5 w-full overflow-hidden rounded-full bg-track"
+              className="flex h-2 w-full overflow-hidden rounded-full bg-track"
               title={`COP ${position.cop_share_pct}% / USD ${position.usd_share_pct}%`}
               aria-label={`Currency mix: COP ${position.cop_share_pct}%, USD ${position.usd_share_pct}%`}
             >
@@ -114,7 +121,7 @@ export function CurrentPositionCard({
         </div>
 
         {/* Bottom 3-metric strip */}
-        <div className="grid grid-cols-3 gap-2 border-t border-hairline pt-3">
+        <div className="grid grid-cols-3 gap-2 pt-1">
           <div>
             <div className="text-[10px] text-muted">Available COP</div>
             <div className="mt-0.5 text-xs font-semibold text-ink tabular-nums">
@@ -131,7 +138,9 @@ export function CurrentPositionCard({
                   disabled={isOffline}
                   title={isOffline ? "Available when online" : "Edit Net Worth Floor"}
                   onClick={() => {
-                    setFloorInput(position.net_worth_floor_cop);
+                    setFloorInput(
+                      formatDecimalInputDisplay(position.net_worth_floor_cop, fmt.numberFormat),
+                    );
                     setFloorError(null);
                     setEditingFloor(true);
                   }}
@@ -146,10 +155,17 @@ export function CurrentPositionCard({
               <form onSubmit={handleFloorSubmit} className="mt-0.5 flex items-center gap-1">
                 <input
                   type="text"
+                  inputMode="decimal"
                   value={floorInput}
                   onChange={(e) => setFloorInput(e.target.value)}
+                  onBlur={() => {
+                    const parsed = parseDecimalInputToApiString(floorInput, fmt.numberFormat);
+                    if (parsed) {
+                      setFloorInput(formatDecimalInputDisplay(parsed, fmt.numberFormat));
+                    }
+                  }}
                   aria-label="Net Worth Floor COP"
-                  className="w-20 rounded border border-accent/60 bg-canvas px-1.5 py-0.5 text-[11px] text-ink tabular-nums focus:outline-none"
+                  className="w-24 rounded-lg border border-accent/60 bg-canvas px-1.5 py-0.5 text-[11px] text-ink tabular-nums focus:outline-none"
                 />
                 <button
                   type="submit"

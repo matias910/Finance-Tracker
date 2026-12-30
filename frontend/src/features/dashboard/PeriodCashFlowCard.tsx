@@ -17,39 +17,23 @@ export function PeriodCashFlowCard({ cashFlow }: PeriodCashFlowCardProps) {
   return (
     <DashboardCard title={t("dash.periodCashFlow")}>
       <div className="grid flex-1 grid-cols-2 gap-2.5">
-        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
-          <span className="text-[11px] text-muted">Income</span>
+        {/* Softly Tinted Income KPI Block */}
+        <div className="flex flex-col justify-between rounded-2xl bg-positive-soft p-3.5">
+          <span className="text-[11px] font-medium text-positive/85">Income</span>
           <span className="mt-1.5 text-right text-sm font-semibold text-positive tabular-nums sm:text-base">
             {fmt.cop(cashFlow.income_cop)}
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
-          <span className="text-[11px] text-muted">Savings Rate</span>
-          <span
-            className={`mt-1.5 text-right text-sm font-semibold tabular-nums sm:text-base ${
-              rateNegative ? "text-expense" : "text-positive"
-            }`}
-          >
-            {fmt.pct(cashFlow.savings_rate_pct, 2)}
-          </span>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
-          <span className="text-[11px] text-muted">Expenses</span>
+        {/* Softly Tinted Expenses KPI Block */}
+        <div className="flex flex-col justify-between rounded-2xl bg-expense-soft p-3.5">
+          <span className="text-[11px] font-medium text-expense/85">Expenses</span>
           <span className="mt-1.5 text-right text-sm font-semibold text-expense tabular-nums sm:text-base">
             {fmt.cop(cashFlow.expenses_cop)}
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
-          <span className="text-[11px] text-muted">Transactions</span>
-          <span className="mt-1.5 text-right text-sm font-semibold text-ink tabular-nums sm:text-base">
-            {cashFlow.transaction_count}
-          </span>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
+        <div className="flex flex-col justify-between rounded-2xl bg-surface-2 p-3.5">
           <span className="text-[11px] text-muted">Period Savings</span>
           <span
             className={`mt-1.5 text-right text-sm font-semibold tabular-nums sm:text-base ${
@@ -60,16 +44,34 @@ export function PeriodCashFlowCard({ cashFlow }: PeriodCashFlowCardProps) {
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
+        <div className="flex flex-col justify-between rounded-2xl bg-surface-2 p-3.5">
+          <span className="text-[11px] text-muted">Savings Rate</span>
+          <span
+            className={`mt-1.5 text-right text-sm font-semibold tabular-nums sm:text-base ${
+              rateNegative ? "text-expense" : "text-positive"
+            }`}
+          >
+            {fmt.pct(cashFlow.savings_rate_pct, 2)}
+          </span>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl bg-surface-2 p-3.5">
+          <span className="text-[11px] text-muted">Transactions</span>
+          <span className="mt-1.5 text-right text-sm font-semibold text-ink tabular-nums sm:text-base">
+            {cashFlow.transaction_count}
+          </span>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl bg-surface-2 p-3.5">
           <span className="text-[11px] text-muted">Saved vs. Spent</span>
           <div className="mt-2">
             <div
-              className="flex h-1.5 w-full overflow-hidden rounded-full bg-track"
+              className="flex h-2 w-full overflow-hidden rounded-full bg-track"
               title={`Saved ${cashFlow.saved_share_pct}% / Spent ${cashFlow.spent_share_pct}%`}
               aria-label={`Saved ${cashFlow.saved_share_pct}%, Spent ${cashFlow.spent_share_pct}%`}
             >
               <div
-                className="bg-accent transition-all"
+                className="bg-positive transition-all"
                 style={{ width: clampPctForCss(cashFlow.saved_share_pct) }}
               />
               <div

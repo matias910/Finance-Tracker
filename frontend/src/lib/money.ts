@@ -198,6 +198,76 @@ export function formatDate(
 }
 
 /**
+ * Pure string-based display formatter for editable decimal inputs (e.g. Net Worth Floor).
+ * Strips trailing all-zero fractional parts (".00") and applies the user's grouping separator
+ * while preserving non-zero decimals. Never uses JS float arithmetic.
+ */
+export function formatDecimalInputDisplay(
+  raw: string | null | undefined,
+  numberFormat: NumberFormatPreference = "comma",
+): string {
+  if (!raw || !raw.trim()) return "";
+  const trimmed = raw.trim();
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(trimmed);
+  if (!match) return trimmed;
+  const intDigits = match[1].replace(/^0+(?=\d)/, "");
+  const fracDigits = (match[2] ?? "").replace(/0+$/, "");
+  return formatGroupedDigits(intDigits, fracDigits, numberFormat);
+}
+
+/**
+ * Pure string-based parser that converts user-typed or formatted non-negative monetary input
+ * back to a strict backend Decimal string (dot decimal, max 2 decimal places, no grouping).
+ * Accepts both grouped strings ("10,000,000" / "10.000.000") and raw numeric strings
+ * ("10000000" / "10000000.50") cleanly in both comma and dot modes. Returns null if invalid.
+ */
+export function parseDecimalInputToApiString(
+  raw: string,
+  numberFormat: NumberFormatPreference = "comma",
+): string | null {
+  const compact = raw.trim().replace(/\s+/g, "");
+  if (!compact) return null;
+
+  let normalized = compact;
+  if (numberFormat === "dot") {
+    if (compact.includes(",")) {
+      // Standard dot-mode with comma decimal: "10.000.000,50" or "10000000,50"
+      if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(compact)) {
+        return null;
+      }
+      normalized = compact.replace(/\./g, "").replace(",", ".");
+    } else if (/^\d{1,3}(\.\d{3})+$/.test(compact)) {
+      // Grouped integer in dot-mode: "10.000.000" or "1.000"
+      normalized = compact.replace(/\./g, "");
+    } else if (/^\d+(\.\d{1,2})?$/.test(compact)) {
+      // Raw unformatted decimal string pasted or typed: "10000000" or "10000000.50"
+      normalized = compact;
+    } else {
+      return null;
+    }
+  } else {
+    if (compact.includes(",")) {
+      // Grouped comma-mode: "10,000,000" or "10,000,000.50"
+      if (!/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(compact)) {
+        return null;
+      }
+      normalized = compact.replace(/,/g, "");
+    } else if (/^\d+(\.\d{1,2})?$/.test(compact)) {
+      // Raw unformatted string: "10000000" or "10000000.50"
+      normalized = compact;
+    } else {
+      return null;
+    }
+  }
+
+  const parts = /^(\d+)(?:\.(\d{1,2}))?$/.exec(normalized);
+  if (!parts) return null;
+  const intDigits = parts[1].replace(/^0+(?=\d)/, "");
+  const fracDigits = parts[2];
+  return fracDigits ? `${intDigits}.${fracDigits}` : intDigits;
+}
+
+/**
  * Clamp a backend-computed percentage string to [0, 100] purely for CSS width styling.
  */
 export function clampPctForCss(raw: string | null | undefined): string {

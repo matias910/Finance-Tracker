@@ -86,7 +86,7 @@ export function CategoryBreakdownChart({ title, rows, variant }: CategoryBreakdo
                     if (!active || !payload?.length) return null;
                     const item = payload[0].payload as DonutDatum;
                     return (
-                      <div className="rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
+                      <div className="rounded-2xl border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
                         <div className="flex items-center gap-1.5 font-medium text-ink">
                           <span
                             className="h-2 w-2 rounded-full"

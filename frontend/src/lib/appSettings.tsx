@@ -24,9 +24,22 @@ import type { Currency } from "./types";
 
 export type ThemePreference = "dark" | "light" | "system";
 export type LanguagePreference = "en" | "es";
+export type AccentPreset = "emerald" | "slate" | "sage" | "terracotta" | "indigo" | "graphite";
+
+export const ACCENT_PRESETS: { value: AccentPreset; swatch: string }[] = [
+  { value: "emerald", swatch: "#07895D" },
+  { value: "slate", swatch: "#4D7498" },
+  { value: "sage", swatch: "#5D8775" },
+  { value: "terracotta", swatch: "#B86B52" },
+  { value: "indigo", swatch: "#666B9E" },
+  { value: "graphite", swatch: "#687278" },
+];
+
+const VALID_ACCENTS = new Set<string>(ACCENT_PRESETS.map((p) => p.value));
 
 const KEYS = {
   theme: "ft:theme",
+  accent: "ft:accent",
   language: "ft:language",
   discreet: "ft:discreet",
   numberFormat: "ft:number_format",
@@ -56,6 +69,12 @@ function getInitialTheme(): ThemePreference {
   const raw = readStorage(KEYS.theme);
   if (raw === "dark" || raw === "light" || raw === "system") return raw;
   return "dark";
+}
+
+function getInitialAccent(): AccentPreset {
+  const raw = readStorage(KEYS.accent);
+  if (raw && VALID_ACCENTS.has(raw)) return raw as AccentPreset;
+  return "emerald";
 }
 
 function getInitialLanguage(): LanguagePreference {
@@ -97,6 +116,8 @@ interface AppSettingsContextValue {
   theme: ThemePreference;
   resolvedTheme: "dark" | "light";
   setTheme: (theme: ThemePreference) => void;
+  accent: AccentPreset;
+  setAccent: (accent: AccentPreset) => void;
   language: LanguagePreference;
   setLanguage: (language: LanguagePreference) => void;
   discreetMode: boolean;
@@ -115,6 +136,8 @@ const DEFAULT_CONTEXT: AppSettingsContextValue = {
   theme: "dark",
   resolvedTheme: "dark",
   setTheme: () => {},
+  accent: "emerald",
+  setAccent: () => {},
   language: "en",
   setLanguage: () => {},
   discreetMode: false,
@@ -134,6 +157,7 @@ const AppSettingsContext = createContext<AppSettingsContextValue>(DEFAULT_CONTEX
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemePreference>(getInitialTheme);
   const [isDark, setIsDark] = useState<boolean>(() => resolveDark(getInitialTheme()));
+  const [accent, setAccentState] = useState<AccentPreset>(getInitialAccent);
   const [language, setLanguageState] = useState<LanguagePreference>(getInitialLanguage);
   const [discreetMode, setDiscreetState] = useState<boolean>(getInitialDiscreet);
   const [numberFormat, setNumberFormatState] =
@@ -149,7 +173,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       document.documentElement.classList.toggle("dark", dark);
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute("content", dark ? "#0A0C0D" : "#F7F7F5");
+        meta.setAttribute("content", dark ? "#0D0F10" : "#F3F4F1");
       }
     };
 
@@ -163,12 +187,21 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.dataset.accent = accent;
+  }, [accent]);
+
+  useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
 
   const setTheme = useCallback((next: ThemePreference) => {
     setThemeState(next);
     writeStorage(KEYS.theme, next);
+  }, []);
+
+  const setAccent = useCallback((next: AccentPreset) => {
+    setAccentState(next);
+    writeStorage(KEYS.accent, next);
   }, []);
 
   const setLanguage = useCallback((next: LanguagePreference) => {
@@ -217,6 +250,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       theme,
       resolvedTheme: isDark ? "dark" : "light",
       setTheme,
+      accent,
+      setAccent,
       language,
       setLanguage,
       discreetMode,
@@ -234,6 +269,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       theme,
       isDark,
       setTheme,
+      accent,
+      setAccent,
       language,
       setLanguage,
       discreetMode,

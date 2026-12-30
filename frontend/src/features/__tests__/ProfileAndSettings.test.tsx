@@ -124,6 +124,7 @@ describe("Milestone 6 — Navigation, Settings & Profile", () => {
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.classList.add("dark");
+    document.documentElement.dataset.accent = "emerald";
   });
 
   afterEach(() => {
@@ -260,5 +261,64 @@ describe("Milestone 6 — Navigation, Settings & Profile", () => {
       expect.stringContaining("/api/import/?dry_run=false"),
       expect.objectContaining({ method: "POST" }),
     );
+  });
+
+  it("hides Quick-Log FAB on /profile and /settings, and shows it on /accounts", async () => {
+    mockStandardApis();
+
+    const settingsView = renderApp("/settings");
+    expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /quick log transaction/i }),
+    ).not.toBeInTheDocument();
+    settingsView.unmount();
+
+    const profileView = renderApp("/profile");
+    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /quick log transaction/i }),
+    ).not.toBeInTheDocument();
+    profileView.unmount();
+
+    renderApp("/accounts");
+    expect(await screen.findByText("Nu Main")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /quick log transaction/i })).toBeInTheDocument();
+  });
+
+  it("persists accent preset and formats Net Worth Floor without .00 while saving strict Decimal", async () => {
+    let savedFloorBody: string | null = null;
+    mockStandardApis((url, init) => {
+      if (url.includes("/api/settings/") && init?.method === "PATCH") {
+        savedFloorBody = String(init.body ?? "");
+        return new Response(
+          JSON.stringify({
+            net_worth_floor_cop: "12500000.00",
+            updated_at: "2026-12-30T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return null;
+    });
+
+    renderApp("/settings");
+    const user = userEvent.setup();
+
+    // Accent color persistence
+    await user.click(await screen.findByRole("button", { name: "Slate Blue" }));
+    expect(window.localStorage.getItem("ft:accent")).toBe("slate");
+    expect(document.documentElement.dataset.accent).toBe("slate");
+
+    // Net Worth Floor displays cleanly without trailing .00
+    const floorInput = (await screen.findByLabelText(/net worth floor/i)) as HTMLInputElement;
+    expect(floorInput.value).toBe("10,000,000");
+
+    // Editing and submitting sends strict Decimal string without grouping separators
+    await user.clear(floorInput);
+    await user.type(floorInput, "12,500,000");
+    await user.click(screen.getByRole("button", { name: /save floor/i }));
+
+    expect(await screen.findByText(/net worth floor updated/i)).toBeInTheDocument();
+    expect(savedFloorBody).toBe(JSON.stringify({ net_worth_floor_cop: "12500000" }));
   });
 });

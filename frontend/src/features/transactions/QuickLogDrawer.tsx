@@ -320,7 +320,7 @@ export function QuickLogDrawer({
         className="fixed inset-0 -z-10 cursor-default"
       />
 
-      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-hairline-strong bg-surface shadow-2xl sm:max-w-lg sm:rounded-xl">
+      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-hairline-strong bg-surface shadow-2xl sm:max-w-lg sm:rounded-3xl">
         {/* Drag handle indicator (mobile) */}
         <div className="flex justify-center pt-2 sm:hidden">
           <span className="h-1 w-10 rounded-full bg-hairline-strong" />
@@ -385,7 +385,7 @@ export function QuickLogDrawer({
         >
           {/* Amount Hero (Standard Mode) */}
           {!isFxMode ? (
-            <div className="rounded-xl border border-hairline bg-surface-2 p-3.5">
+            <div className="rounded-2xl bg-surface-2 p-4">
               <div className="flex items-center justify-between">
                 <label htmlFor="ql-amount" className="text-[11px] font-medium text-muted">
                   Amount
@@ -436,7 +436,7 @@ export function QuickLogDrawer({
             </div>
           ) : (
             /* FX Transfer 2-Leg Amounts */
-            <div className="space-y-3 rounded-xl border border-info/25 bg-surface-2 p-3.5">
+            <div className="space-y-3 rounded-2xl bg-surface-2 p-4">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-info">
                 <ArrowLeftRight className="h-3.5 w-3.5" />
                 <span>Linked 2-Leg Conversion</span>
@@ -681,7 +681,7 @@ export function QuickLogDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-lg border border-hairline-strong px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink"
+            className="min-h-[44px] rounded-xl bg-surface px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink"
           >
             Cancel
           </button>
@@ -689,7 +689,7 @@ export function QuickLogDrawer({
             type="submit"
             form="quick-log-form"
             disabled={isSubmitting || isOffline}
-            className="min-h-[44px] flex-1 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+            className="min-h-[44px] flex-1 rounded-xl bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
           >
             {isSubmitting ? "Saving..." : isFxMode ? "Save Linked FX Transfer" : `Save ${mode}`}
           </button>

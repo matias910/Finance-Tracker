@@ -1,4 +1,5 @@
 import { useFormatters } from "../../lib/appSettings";
+import { getGoalIconBadge } from "../../lib/categoryIcons";
 import { useT } from "../../lib/i18n";
 import { clampPctForCss } from "../../lib/money";
 import type { GoalMetrics } from "../../lib/types";
@@ -31,37 +32,45 @@ export function ActiveGoalsCard({ goals }: ActiveGoalsCardProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
-              {goals.map((goal) => (
-                <tr key={goal.id} className="text-ink transition hover:bg-surface-hover/50">
-                  <td
-                    className="max-w-[90px] truncate py-2 pr-1 font-medium xl:max-w-[115px]"
-                    title={goal.name}
-                  >
-                    {goal.name}
-                  </td>
-                  <td className="whitespace-nowrap px-1 py-2 text-right tabular-nums">
-                    {fmt.cop(goal.target_cop)}
-                  </td>
-                  <td className="whitespace-nowrap px-1 py-2 text-center text-[10px] text-muted tabular-nums">
-                    {fmt.date(goal.deadline)}
-                  </td>
-                  <td className="px-1 py-2">
-                    <div
-                      className="mx-auto h-1.5 w-12 overflow-hidden rounded-full bg-track xl:w-16"
-                      title={fmt.pct(goal.progress_pct, 1)}
-                      aria-label={`${goal.name} progress ${fmt.pct(goal.progress_pct, 1)}`}
-                    >
+              {goals.map((goal) => {
+                const badge = getGoalIconBadge(goal.name);
+                const Icon = badge.icon;
+                return (
+                  <tr key={goal.id} className="text-ink transition hover:bg-surface-hover/50">
+                    <td className="max-w-[115px] py-2 pr-1 font-medium xl:max-w-[135px]">
+                      <div className="flex items-center gap-2" title={goal.name}>
+                        <span
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${badge.bgClass} ${badge.textClass}`}
+                        >
+                          <Icon className="h-3.5 w-3.5 stroke-[1.85]" />
+                        </span>
+                        <span className="truncate">{goal.name}</span>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-1 py-2 text-right tabular-nums">
+                      {fmt.cop(goal.target_cop)}
+                    </td>
+                    <td className="whitespace-nowrap px-1 py-2 text-center text-[10px] text-muted tabular-nums">
+                      {fmt.date(goal.deadline)}
+                    </td>
+                    <td className="px-1 py-2">
                       <div
-                        className="h-full rounded-full bg-accent transition-all"
-                        style={{ width: clampPctForCss(goal.progress_pct) }}
-                      />
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap py-2 pl-1 text-right text-muted tabular-nums">
-                    {fmt.cop(goal.remaining_cop)}
-                  </td>
-                </tr>
-              ))}
+                        className="mx-auto h-2 w-14 overflow-hidden rounded-full bg-surface-3 xl:w-16"
+                        title={fmt.pct(goal.progress_pct, 1)}
+                        aria-label={`${goal.name} progress ${fmt.pct(goal.progress_pct, 1)}`}
+                      >
+                        <div
+                          className="h-full rounded-full bg-accent transition-all"
+                          style={{ width: clampPctForCss(goal.progress_pct) }}
+                        />
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap py-2 pl-1 text-right text-muted tabular-nums">
+                      {fmt.cop(goal.remaining_cop)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

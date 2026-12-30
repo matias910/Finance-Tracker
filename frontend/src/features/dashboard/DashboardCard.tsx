@@ -14,9 +14,7 @@ export function DashboardCard({
   className = "",
 }: DashboardCardProps) {
   return (
-    <section
-      className={`flex flex-col rounded-xl border border-hairline bg-surface p-4 sm:p-5 ${className}`}
-    >
+    <section className={`flex flex-col rounded-3xl bg-surface p-5 sm:p-6 ${className}`}>
       <header className="mb-4 flex items-center justify-between gap-2">
         <h2 className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{title}</h2>
         {headerRight && <div className="flex items-center">{headerRight}</div>}

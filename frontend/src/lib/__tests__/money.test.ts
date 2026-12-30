@@ -4,6 +4,7 @@ import {
   clampPctForCss,
   formatCop,
   formatDate,
+  formatDecimalInputDisplay,
   formatFxRate,
   formatMoney,
   formatPct,
@@ -11,6 +12,7 @@ import {
   isNegativeMoney,
   isZeroMoney,
   MASKED_AMOUNT,
+  parseDecimalInputToApiString,
 } from "../money";
 
 describe("string-only money formatters", () => {
@@ -53,5 +55,29 @@ describe("string-only money formatters", () => {
     expect(formatMoney("250.50", "USD", { masked: true })).toBe(MASKED_AMOUNT);
     expect(formatDate("2026-12-30", "YYYY-MM-DD")).toBe("2026-12-30");
     expect(formatDate("2026-12-30", "DD/MM/YYYY")).toBe("30/12/2026");
+  });
+
+  it("formats and parses Net Worth Floor inputs cleanly without trailing .00", () => {
+    expect(formatDecimalInputDisplay("10000000.00", "comma")).toBe("10,000,000");
+    expect(formatDecimalInputDisplay("10000000.00", "dot")).toBe("10.000.000");
+    expect(formatDecimalInputDisplay("10000000.50", "comma")).toBe("10,000,000.5");
+    expect(formatDecimalInputDisplay("10000000.50", "dot")).toBe("10.000.000,5");
+
+    // Comma mode: grouped and raw
+    expect(parseDecimalInputToApiString("10,000,000", "comma")).toBe("10000000");
+    expect(parseDecimalInputToApiString("10000000", "comma")).toBe("10000000");
+    expect(parseDecimalInputToApiString("10,000,000.50", "comma")).toBe("10000000.50");
+    expect(parseDecimalInputToApiString("10000000.50", "comma")).toBe("10000000.50");
+
+    // Dot mode: grouped and raw unformatted
+    expect(parseDecimalInputToApiString("10.000.000", "dot")).toBe("10000000");
+    expect(parseDecimalInputToApiString("10.000.000,50", "dot")).toBe("10000000.50");
+    expect(parseDecimalInputToApiString("10000000", "dot")).toBe("10000000");
+    expect(parseDecimalInputToApiString("10000000.50", "dot")).toBe("10000000.50");
+
+    // Invalid values rejected
+    expect(parseDecimalInputToApiString("-500", "comma")).toBeNull();
+    expect(parseDecimalInputToApiString("abc", "comma")).toBeNull();
+    expect(parseDecimalInputToApiString("10.2.3", "dot")).toBeNull();
   });
 });

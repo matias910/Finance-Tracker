@@ -49,8 +49,8 @@ export function NetWorthEvolutionChart({ points }: NetWorthEvolutionChartProps) 
             <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 4 }}>
               <defs>
                 <linearGradient id="nwEmeraldFade" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#07895D" stopOpacity={0.26} />
-                  <stop offset="100%" stopColor="#07895D" stopOpacity={0} />
+                  <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.26} />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
@@ -72,7 +72,7 @@ export function NetWorthEvolutionChart({ points }: NetWorthEvolutionChartProps) 
                   if (!active || !payload?.length) return null;
                   const pt = payload[0].payload as ChartPoint;
                   return (
-                    <div className="rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
+                    <div className="rounded-2xl border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
                       <div className="font-medium text-muted">{pt.label}</div>
                       <div className="mt-1 font-semibold text-ink tabular-nums">
                         {fmt.cop(pt.net_worth_cop)}
@@ -87,11 +87,16 @@ export function NetWorthEvolutionChart({ points }: NetWorthEvolutionChartProps) 
               <Area
                 type="monotone"
                 dataKey="value"
-                stroke="#07895D"
+                stroke="var(--accent)"
                 strokeWidth={2}
                 fill="url(#nwEmeraldFade)"
-                dot={{ r: 3, fill: "#07895D", stroke: "var(--surface)", strokeWidth: 1.5 }}
-                activeDot={{ r: 4.5, fill: "#09A06E", stroke: "var(--surface)", strokeWidth: 1.5 }}
+                dot={{ r: 3, fill: "var(--accent)", stroke: "var(--surface)", strokeWidth: 1.5 }}
+                activeDot={{
+                  r: 4.5,
+                  fill: "var(--accent-hover)",
+                  stroke: "var(--surface)",
+                  strokeWidth: 1.5,
+                }}
               />
             </AreaChart>
           </ResponsiveContainer>

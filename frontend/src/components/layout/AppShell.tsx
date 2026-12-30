@@ -53,6 +53,13 @@ function getPageTitleKey(pathname: string): TranslationKey | null {
   return null;
 }
 
+function shouldShowQuickLogFab(pathname: string): boolean {
+  if (pathname.startsWith("/profile") || pathname.startsWith("/settings")) {
+    return false;
+  }
+  return true;
+}
+
 export function AppShell() {
   const { user } = useAuth();
   const location = useLocation();
@@ -119,6 +126,7 @@ export function AppShell() {
   const titleKey = getPageTitleKey(location.pathname);
   const pageTitle = titleKey ? t(titleKey) : "Finance Tracker";
   const userInitial = (user?.username?.[0] ?? "U").toUpperCase();
+  const showQuickLogFab = shouldShowQuickLogFab(location.pathname);
 
   const handleHamburgerClick = () => {
     if (typeof window !== "undefined" && window.innerWidth >= 1024) {
@@ -141,7 +149,7 @@ export function AppShell() {
               onClick={onNavigate}
               title={collapsed ? label : undefined}
               className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors ${
                   collapsed ? "justify-center px-0" : ""
                 } ${
                   isActive
@@ -168,7 +176,7 @@ export function AppShell() {
               onClick={onNavigate}
               title={collapsed ? label : undefined}
               className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors ${
                   collapsed ? "justify-center px-0" : ""
                 } ${
                   isActive
@@ -191,12 +199,12 @@ export function AppShell() {
       {/* Desktop Collapsible Sidebar */}
       <aside
         aria-label="Sidebar navigation"
-        className={`hidden shrink-0 border-r border-hairline bg-surface transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
+        className={`hidden shrink-0 bg-surface transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
           sidebarCollapsed ? "lg:w-[68px]" : "lg:w-[228px]"
         }`}
       >
         <div
-          className={`flex h-14 items-center border-b border-hairline ${
+          className={`flex h-14 items-center ${
             sidebarCollapsed ? "justify-center px-2" : "gap-2.5 px-5"
           }`}
         >
@@ -220,8 +228,8 @@ export function AppShell() {
             onClick={() => setMobileDrawerOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 flex h-full w-64 max-w-[80vw] flex-col border-r border-hairline bg-surface shadow-2xl">
-            <div className="flex h-14 items-center justify-between border-b border-hairline px-5">
+          <aside className="relative z-10 flex h-full w-64 max-w-[80vw] flex-col rounded-r-3xl bg-surface shadow-2xl">
+            <div className="flex h-14 items-center justify-between px-5">
               <span className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-ink">
                 <span className="h-2 w-2 rounded-full bg-accent" />
                 Finance Tracker
@@ -245,7 +253,7 @@ export function AppShell() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Minimal, Airy Top Bar */}
-        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/90 backdrop-blur-md">
+        <header className="sticky top-0 z-30 bg-canvas/90 backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <button
@@ -253,7 +261,7 @@ export function AppShell() {
                 onClick={handleHamburgerClick}
                 aria-label={t("nav.toggleMenu")}
                 aria-expanded={mobileDrawerOpen || !sidebarCollapsed}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-surface-hover hover:text-ink"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-surface-hover hover:text-ink"
               >
                 <Menu className="h-5 w-5 stroke-[1.75]" />
               </button>
@@ -269,7 +277,7 @@ export function AppShell() {
                 aria-label={discreetMode ? t("nav.discreetShow") : t("nav.discreetHide")}
                 aria-pressed={discreetMode}
                 title={discreetMode ? t("nav.discreetShow") : t("nav.discreetHide")}
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg transition ${
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
                   discreetMode
                     ? "bg-accent-soft text-accent"
                     : "text-muted hover:bg-surface-hover hover:text-ink"
@@ -286,7 +294,7 @@ export function AppShell() {
                 to="/profile"
                 aria-label={t("nav.profile")}
                 title={user?.username ? `${t("nav.profile")} (${user.username})` : t("nav.profile")}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline-strong bg-surface text-xs font-semibold text-ink transition hover:border-accent/50 hover:text-accent"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-xs font-semibold text-ink transition hover:bg-surface-2 hover:text-accent"
               >
                 {userInitial}
               </Link>
@@ -316,17 +324,19 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Refined "+" Quick-Log FAB */}
-      <button
-        type="button"
-        onClick={() => setQuickLogOpen(true)}
-        disabled={isOffline}
-        aria-label={isOffline ? t("nav.quickLogOffline") : t("nav.quickLog")}
-        title={isOffline ? t("nav.offlineTitle") : t("nav.quickLog")}
-        className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_rgba(7,137,93,0.32)] transition hover:scale-[1.03] hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7"
-      >
-        <Plus className="h-6 w-6 stroke-[2.25]" />
-      </button>
+      {/* Refined "+" Quick-Log FAB (hidden on /profile and /settings) */}
+      {showQuickLogFab && (
+        <button
+          type="button"
+          onClick={() => setQuickLogOpen(true)}
+          disabled={isOffline}
+          aria-label={isOffline ? t("nav.quickLogOffline") : t("nav.quickLog")}
+          title={isOffline ? t("nav.offlineTitle") : t("nav.quickLog")}
+          className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--accent)_34%,transparent)] transition hover:scale-[1.03] hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7"
+        >
+          <Plus className="h-6 w-6 stroke-[2.25]" />
+        </button>
+      )}
 
       {/* Unified Quick-Log Bottom Sheet / Drawer */}
       {quickLogOpen && !isOffline && (

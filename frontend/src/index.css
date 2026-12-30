@@ -1,57 +1,136 @@
 @import "tailwindcss";
 
 :root {
-  --canvas: #f7f7f5;
+  /* Material 3 Tonal Elevation Layers — Light (Warm Stone) */
+  --canvas: #f3f4f1;
   --surface: #ffffff;
-  --surface-2: #f1f2ef;
-  --surface-hover: #eaece8;
-  --hairline: rgba(15, 23, 20, 0.08);
-  --hairline-strong: rgba(15, 23, 20, 0.14);
+  --surface-2: #ebede8;
+  --surface-3: #e1e4de;
+  --surface-hover: #e1e4de;
+
+  /* Ultra-subtle dividers; reserve --hairline-strong for inputs, focus rings & popovers */
+  --hairline: rgba(15, 23, 20, 0.055);
+  --hairline-strong: rgba(15, 23, 20, 0.13);
+
+  /* Ink & Neutrals */
   --ink: #111614;
-  --muted: #626b67;
-  --subtle: #8c9590;
+  --muted: #5d6662;
+  --subtle: #88918c;
+
+  /* Default Accent Triplet — Signature Emerald */
   --accent: #07895d;
   --accent-hover: #09a06e;
-  --accent-soft: rgba(7, 137, 93, 0.1);
+  --accent-soft: rgba(7, 137, 93, 0.11);
+
+  /* Semantic Financial Colors (never overridden by UI accent preset) */
   --positive: #07895d;
-  --expense: #c45252;
-  --expense-soft: rgba(196, 82, 82, 0.1);
-  --warning: #b8822a;
-  --warning-soft: rgba(184, 130, 42, 0.12);
+  --positive-soft: rgba(7, 137, 93, 0.09);
+  --expense: #c25252;
+  --expense-soft: rgba(194, 82, 82, 0.09);
+  --warning: #b37c24;
+  --warning-soft: rgba(179, 124, 36, 0.11);
   --info: #4b7399;
-  --info-soft: rgba(75, 115, 153, 0.12);
-  --chart-grid: rgba(15, 23, 20, 0.06);
-  --chart-axis: #7a837f;
+  --info-soft: rgba(75, 115, 153, 0.11);
+
+  /* Charts & Tracks */
+  --chart-grid: rgba(15, 23, 20, 0.055);
+  --chart-axis: #78827d;
   --chart-tooltip-bg: #ffffff;
   --track: rgba(15, 23, 20, 0.08);
   color-scheme: light;
 }
 
 :root.dark {
-  --canvas: #0a0c0d;
-  --surface: #111416;
-  --surface-2: #161a1d;
-  --surface-hover: #1c2125;
-  --hairline: rgba(255, 255, 255, 0.06);
-  --hairline-strong: rgba(255, 255, 255, 0.12);
+  /* Material 3 Tonal Elevation Layers — Dark (Warm Obsidian) */
+  --canvas: #0d0f10;
+  --surface: #15181a;
+  --surface-2: #1c2023;
+  --surface-3: #24292d;
+  --surface-hover: #24292d;
+
+  --hairline: rgba(255, 255, 255, 0.045);
+  --hairline-strong: rgba(255, 255, 255, 0.11);
+
   --ink: #f3f4f2;
-  --muted: #8e9693;
-  --subtle: #646c69;
+  --muted: #909895;
+  --subtle: #666f6c;
+
+  /* Default Accent Triplet — Signature Emerald (Dark) */
   --accent: #07895d;
-  --accent-hover: #09a06e;
-  --accent-soft: rgba(7, 137, 93, 0.16);
-  --positive: #1ea878;
-  --expense: #d96b6b;
-  --expense-soft: rgba(217, 107, 107, 0.14);
-  --warning: #d4a04a;
-  --warning-soft: rgba(212, 160, 74, 0.14);
-  --info: #6d98c2;
-  --info-soft: rgba(109, 152, 194, 0.14);
-  --chart-grid: rgba(255, 255, 255, 0.05);
-  --chart-axis: #7d8682;
-  --chart-tooltip-bg: #161a1d;
+  --accent-hover: #0aa26f;
+  --accent-soft: rgba(7, 137, 93, 0.17);
+
+  /* Semantic Financial Colors (Dark) */
+  --positive: #22b07d;
+  --positive-soft: rgba(34, 176, 125, 0.12);
+  --expense: #de7070;
+  --expense-soft: rgba(222, 112, 112, 0.12);
+  --warning: #d8a54e;
+  --warning-soft: rgba(216, 165, 78, 0.14);
+  --info: #709cc6;
+  --info-soft: rgba(112, 156, 198, 0.14);
+
+  --chart-grid: rgba(255, 255, 255, 0.045);
+  --chart-axis: #7f8884;
+  --chart-tooltip-bg: #1c2023;
   --track: rgba(255, 255, 255, 0.08);
   color-scheme: dark;
+}
+
+/* Optional Harmonious Muted Accent Presets (full triplet: accent, hover, soft) */
+:root[data-accent="slate"] {
+  --accent: #4a7298;
+  --accent-hover: #5b85ad;
+  --accent-soft: rgba(74, 114, 152, 0.12);
+}
+:root.dark[data-accent="slate"] {
+  --accent: #5580a8;
+  --accent-hover: #6793bc;
+  --accent-soft: rgba(85, 128, 168, 0.2);
+}
+
+:root[data-accent="sage"] {
+  --accent: #527d6b;
+  --accent-hover: #61907c;
+  --accent-soft: rgba(82, 125, 107, 0.12);
+}
+:root.dark[data-accent="sage"] {
+  --accent: #5f8e7a;
+  --accent-hover: #72a28e;
+  --accent-soft: rgba(95, 142, 122, 0.2);
+}
+
+:root[data-accent="terracotta"] {
+  --accent: #b0644c;
+  --accent-hover: #c4745b;
+  --accent-soft: rgba(176, 100, 76, 0.12);
+}
+:root.dark[data-accent="terracotta"] {
+  --accent: #c47258;
+  --accent-hover: #d5846a;
+  --accent-soft: rgba(196, 114, 88, 0.2);
+}
+
+:root[data-accent="indigo"] {
+  --accent: #5e6499;
+  --accent-hover: #7076ad;
+  --accent-soft: rgba(94, 100, 153, 0.12);
+}
+:root.dark[data-accent="indigo"] {
+  --accent: #7279b3;
+  --accent-hover: #858cc6;
+  --accent-soft: rgba(114, 121, 179, 0.2);
+}
+
+:root[data-accent="graphite"] {
+  --accent: #566066;
+  --accent-hover: #68737a;
+  --accent-soft: rgba(86, 96, 102, 0.12);
+}
+:root.dark[data-accent="graphite"] {
+  --accent: #737f87;
+  --accent-hover: #87949c;
+  --accent-soft: rgba(115, 127, 135, 0.22);
 }
 
 @theme {
@@ -60,6 +139,7 @@
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
   --color-surface-hover: var(--surface-hover);
   --color-hairline: var(--hairline);
   --color-hairline-strong: var(--hairline-strong);
@@ -70,6 +150,7 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
   --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
   --color-expense: var(--expense);
   --color-expense-soft: var(--expense-soft);
   --color-warning: var(--warning);

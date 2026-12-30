@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0A0C0D" />
+    <meta name="theme-color" content="#0D0F10" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -17,12 +17,23 @@
             window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
           var isDark = pref === "dark" || (pref === "system" && prefersDark);
           document.documentElement.classList.toggle("dark", isDark);
+          var accent = window.localStorage.getItem("ft:accent") || "emerald";
+          var validAccents = {
+            emerald: 1,
+            slate: 1,
+            sage: 1,
+            terracotta: 1,
+            indigo: 1,
+            graphite: 1,
+          };
+          document.documentElement.dataset.accent = validAccents[accent] ? accent : "emerald";
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {
-            meta.setAttribute("content", isDark ? "#0A0C0D" : "#F7F7F5");
+            meta.setAttribute("content", isDark ? "#0D0F10" : "#F3F4F1");
           }
         } catch (e) {
           document.documentElement.classList.add("dark");
+          document.documentElement.dataset.accent = "emerald";
         }
       })();
     </script>
