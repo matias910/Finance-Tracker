@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import { Collapsible } from "../../components/motion";
@@ -20,6 +21,7 @@ import type { OverviewGranularity, PeriodPreset } from "../../lib/types";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import { ActiveGoalsCard } from "./ActiveGoalsCard";
 import { CategoryBreakdownChart } from "./CategoryBreakdownChart";
+import { CategoryCapsModal } from "./CategoryCapsModal";
 import { CategoryTableCard } from "./CategoryTableCard";
 import { CurrentPositionCard } from "./CurrentPositionCard";
 import { FxPopover } from "./FxPopover";
@@ -121,6 +123,7 @@ export function DashboardPage() {
   const [granularity, setGranularity] = useState<OverviewGranularity>("monthly");
   const [healthOpen, setHealthOpen] = useState(false);
   const [fxOpen, setFxOpen] = useState(false);
+  const [capsOpen, setCapsOpen] = useState(false);
 
   const currentYM = getCurrentYearMonth();
   const lastYM = shiftYearMonth(currentYM, -1);
@@ -386,6 +389,7 @@ export function DashboardPage() {
           <CurrentPositionCard
             staggerIndex={0}
             position={report.current_position}
+            cashReality={report.cash_reality}
             onUpdateFloor={async (val) => {
               await floorMutation.mutateAsync(val);
             }}
@@ -397,6 +401,16 @@ export function DashboardPage() {
             title={t("dash.spendingByCategory")}
             rows={report.spending_by_category}
             transactionType="Expense"
+            headerRight={
+              <button
+                type="button"
+                onClick={() => setCapsOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[10px] font-medium text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.96]"
+              >
+                <SlidersHorizontal className="h-3 w-3" />
+                <span>{t("caps.button")}</span>
+              </button>
+            }
           />
           <CategoryTableCard
             staggerIndex={2}
@@ -434,6 +448,7 @@ export function DashboardPage() {
 
       {/* Modals */}
       <HealthModal open={healthOpen} onClose={() => setHealthOpen(false)} />
+      <CategoryCapsModal open={capsOpen} onClose={() => setCapsOpen(false)} isOffline={isOffline} />
 
       {report && (
         <FxPopover

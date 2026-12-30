@@ -5,6 +5,7 @@ from django.dispatch import receiver
 
 from finance.models import (
     Account,
+    CategoryCap,
     FinanceSettings,
     FxRate,
     Goal,
@@ -27,6 +28,8 @@ from finance.services.sync import bump_sync_version
 @receiver(post_delete, sender=ScheduledTransaction)
 @receiver(post_save, sender=ScheduledOccurrence)
 @receiver(post_delete, sender=ScheduledOccurrence)
+@receiver(post_save, sender=CategoryCap)
+@receiver(post_delete, sender=CategoryCap)
 def _bump_sync_version_on_domain_change(sender, **kwargs) -> None:
     if kwargs.get("raw", False):
         return

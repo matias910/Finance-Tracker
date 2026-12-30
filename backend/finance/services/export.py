@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from finance.models import (
     Account,
+    CategoryCap,
     FinanceSettings,
     FxRate,
     Goal,
@@ -125,6 +126,15 @@ def build_export_payload() -> dict[str, Any]:
         ).order_by("id")
     ]
 
+    category_caps = [
+        {
+            "id": cap.id,
+            "category": cap.category,
+            "monthly_limit_cop": str(cap.monthly_limit_cop),
+        }
+        for cap in CategoryCap.objects.all().order_by("category", "id")
+    ]
+
     return {
         "schema_version": 1,
         "exported_at": exported_at,
@@ -137,12 +147,14 @@ def build_export_payload() -> dict[str, Any]:
             "transactions": len(transactions),
             "fx_rates": len(fx_rates),
             "scheduled_transactions": len(scheduled_transactions),
+            "category_caps": len(category_caps),
         },
         "accounts": accounts,
         "goals": goals,
         "transactions": transactions,
         "fx_rates": fx_rates,
         "scheduled_transactions": scheduled_transactions,
+        "category_caps": category_caps,
     }
 
 
@@ -253,6 +265,13 @@ def build_export_csv_zip() -> bytes:
                     "is_active",
                 ],
                 payload["scheduled_transactions"],
+            ),
+        )
+        zf.writestr(
+            "category_caps.csv",
+            _rows_to_csv_bytes(
+                ["id", "category", "monthly_limit_cop"],
+                payload["category_caps"],
             ),
         )
         metadata = {

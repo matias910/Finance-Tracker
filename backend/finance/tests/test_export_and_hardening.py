@@ -104,6 +104,7 @@ def test_export_json_and_csv_zip_preserve_exact_decimals_and_no_store():
         "transactions": 1,
         "fx_rates": 1,
         "scheduled_transactions": 0,
+        "category_caps": 0,
     }
     assert payload["accounts"][0]["name"] == nu.name
     assert payload["accounts"][0]["opening_balance"] == "1250000.50"
@@ -127,6 +128,7 @@ def test_export_json_and_csv_zip_preserve_exact_decimals_and_no_store():
             "transactions.csv",
             "fx_rates.csv",
             "scheduled_transactions.csv",
+            "category_caps.csv",
             "metadata.json",
         }
         txn_rows = list(csv.DictReader(io.StringIO(zf.read("transactions.csv").decode("utf-8"))))

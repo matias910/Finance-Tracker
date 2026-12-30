@@ -9,6 +9,7 @@ from finance.models import (
     GOAL_ICON_SLUGS,
     Account,
     AccountType,
+    CategoryCap,
     Currency,
     FinanceSettings,
     Goal,
@@ -318,6 +319,60 @@ class CategoryBreakdownRowSerializer(serializers.Serializer):
     category = serializers.CharField()
     amount_cop = serializers.DecimalField(max_digits=24, decimal_places=2, coerce_to_string=True)
     pct = serializers.DecimalField(max_digits=8, decimal_places=2, coerce_to_string=True)
+    cap_limit_cop = serializers.DecimalField(
+        max_digits=18, decimal_places=2, allow_null=True, required=False, coerce_to_string=True
+    )
+    cap_pct = serializers.DecimalField(
+        max_digits=10, decimal_places=1, allow_null=True, required=False, coerce_to_string=True
+    )
+    cap_remaining_cop = serializers.DecimalField(
+        max_digits=24, decimal_places=2, allow_null=True, required=False, coerce_to_string=True
+    )
+    cap_status = serializers.CharField(allow_null=True, required=False)
+
+
+class CashRealitySerializer(serializers.Serializer):
+    available_cop = serializers.DecimalField(max_digits=24, decimal_places=2, coerce_to_string=True)
+    active_goals_reserved_cop = serializers.DecimalField(
+        max_digits=24, decimal_places=2, coerce_to_string=True
+    )
+    upcoming_scheduled_expenses_cop = serializers.DecimalField(
+        max_digits=24, decimal_places=2, coerce_to_string=True
+    )
+    upcoming_scheduled_count = serializers.IntegerField()
+    uncommitted_cop = serializers.DecimalField(
+        max_digits=24, decimal_places=2, coerce_to_string=True
+    )
+    active_goals_monthly_pace_cop = serializers.DecimalField(
+        max_digits=24, decimal_places=2, coerce_to_string=True
+    )
+
+
+class CategoryCapSerializer(serializers.ModelSerializer):
+    monthly_limit_cop = serializers.DecimalField(
+        max_digits=18, decimal_places=2, coerce_to_string=True
+    )
+
+    class Meta:
+        model = CategoryCap
+        fields = ["id", "category", "monthly_limit_cop", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class CategoryCapWriteSerializer(serializers.Serializer):
+    category = serializers.CharField(max_length=120, trim_whitespace=True)
+    monthly_limit_cop = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        coerce_to_string=True,
+    )
+
+    def validate_category(self, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise serializers.ValidationError("Category name cannot be blank.")
+        return trimmed
 
 
 class MonthlyNetWorthPointSerializer(serializers.Serializer):

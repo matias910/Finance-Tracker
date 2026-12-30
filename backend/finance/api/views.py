@@ -26,7 +26,10 @@ from rest_framework.views import APIView
 from finance.api.serializers import (
     AccountSerializer,
     AccountWriteSerializer,
+    CashRealitySerializer,
     CategoryBreakdownRowSerializer,
+    CategoryCapSerializer,
+    CategoryCapWriteSerializer,
     ChangePasswordSerializer,
     FinanceSettingsSerializer,
     FxOverrideInputSerializer,
@@ -50,6 +53,7 @@ from finance.api.serializers import (
 from finance.api.throttling import LoginRateThrottle
 from finance.models import (
     Account,
+    CategoryCap,
     Currency,
     FinanceSettings,
     Goal,
@@ -702,6 +706,7 @@ class DashboardView(APIView):
                     "floor_status": pos.floor_status,
                     "reference_rate": str(pos.reference_rate),
                 },
+                "cash_reality": CashRealitySerializer(report.cash_reality).data,
                 "spending_by_category": CategoryBreakdownRowSerializer(
                     report.spending_by_category, many=True
                 ).data,
@@ -1002,3 +1007,79 @@ class SheetsTestPingView(APIView):
         if not result["configured"]:
             return Response(result, status=status.HTTP_400_BAD_REQUEST)
         return Response(result)
+
+
+# ---------------------------------------------------------------------------
+# Optional Soft Category Caps (V2 Milestone 7.2)
+# ---------------------------------------------------------------------------
+
+
+class CategoryCapListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        caps = CategoryCap.objects.all().order_by("category", "id")
+        return Response(CategoryCapSerializer(caps, many=True).data)
+
+    def post(self, request: Request) -> Response:
+        serializer = CategoryCapWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        category = serializer.validated_data["category"]
+        monthly_limit_cop = serializer.validated_data["monthly_limit_cop"]
+
+        existing = CategoryCap.objects.filter(category__iexact=category).first()
+        if existing is not None:
+            existing.category = category
+            existing.monthly_limit_cop = monthly_limit_cop
+            try:
+                existing.full_clean()
+                existing.save(update_fields=["category", "monthly_limit_cop", "updated_at"])
+            except DjangoValidationError as exc:
+                return _django_validation_response(exc)
+            return Response(CategoryCapSerializer(existing).data, status=status.HTTP_200_OK)
+
+        cap = CategoryCap(category=category, monthly_limit_cop=monthly_limit_cop)
+        try:
+            cap.full_clean()
+            cap.save()
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+        return Response(CategoryCapSerializer(cap).data, status=status.HTTP_201_CREATED)
+
+
+class CategoryCapDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        cap = get_object_or_404(CategoryCap, pk=pk)
+        serializer = CategoryCapWriteSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        if "category" in data:
+            new_category = data["category"]
+            if (
+                CategoryCap.objects.filter(category__iexact=new_category)
+                .exclude(pk=cap.pk)
+                .exists()
+            ):
+                return Response(
+                    {"category": ["A cap for this category already exists."]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            cap.category = new_category
+
+        if "monthly_limit_cop" in data:
+            cap.monthly_limit_cop = data["monthly_limit_cop"]
+
+        try:
+            cap.full_clean()
+            cap.save()
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+        return Response(CategoryCapSerializer(cap).data)
+
+    def delete(self, request: Request, pk: int) -> Response:
+        cap = get_object_or_404(CategoryCap, pk=pk)
+        cap.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

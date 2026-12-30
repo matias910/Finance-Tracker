@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useFormatters } from "../../lib/appSettings";
 import { getCategoryIconBadge } from "../../lib/categoryIcons";
 import { useT } from "../../lib/i18n";
-import { isZeroMoney } from "../../lib/money";
+import { clampPctForCss, isZeroMoney } from "../../lib/money";
 import type { CategoryBreakdownRow } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
 
@@ -11,6 +12,7 @@ interface CategoryTableCardProps {
   title: string;
   rows: CategoryBreakdownRow[];
   transactionType?: "Expense" | "Income";
+  headerRight?: ReactNode;
   staggerIndex?: number;
 }
 
@@ -18,6 +20,7 @@ export function CategoryTableCard({
   title,
   rows,
   transactionType,
+  headerRight,
   staggerIndex,
 }: CategoryTableCardProps) {
   const fmt = useFormatters();
@@ -34,7 +37,7 @@ export function CategoryTableCard({
   };
 
   return (
-    <DashboardCard title={title} staggerIndex={staggerIndex}>
+    <DashboardCard title={title} headerRight={headerRight} staggerIndex={staggerIndex}>
       {rows.length === 0 ? (
         <div className="flex flex-1 items-center justify-center py-8 text-xs text-subtle">
           No categories recorded yet.
@@ -55,6 +58,19 @@ export function CategoryTableCard({
                 const badge = getCategoryIconBadge(row.category);
                 const Icon = badge.icon;
                 const drilldownLabel = `${t("dash.categoryDrilldown")} ${row.category}`;
+                const hasCap = Boolean(row.cap_limit_cop && row.cap_pct != null);
+                const capBarColor =
+                  row.cap_status === "exceeded"
+                    ? "bg-expense"
+                    : row.cap_status === "warning"
+                      ? "bg-warning"
+                      : "bg-accent";
+                const capTextColor =
+                  row.cap_status === "exceeded"
+                    ? "text-expense"
+                    : row.cap_status === "warning"
+                      ? "text-warning"
+                      : "text-subtle";
                 return (
                   <tr
                     key={row.category}
@@ -87,7 +103,28 @@ export function CategoryTableCard({
                         >
                           <Icon className="h-3.5 w-3.5 stroke-[1.85]" />
                         </span>
-                        <span className="truncate">{row.category}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate">{row.category}</div>
+                          {hasCap && (
+                            <div className="mt-1">
+                              <div className="flex items-center justify-between gap-2 text-[10px] font-normal tabular-nums">
+                                <span className={capTextColor}>{fmt.pct(row.cap_pct, 1)}</span>
+                                <span className="text-subtle">
+                                  {t("caps.of")} {fmt.cop(row.cap_limit_cop)}
+                                </span>
+                              </div>
+                              <div
+                                data-testid={`cap-bar-${row.category}`}
+                                className="mt-0.5 h-[3px] w-full overflow-hidden rounded-full bg-track"
+                              >
+                                <div
+                                  className={`h-full rounded-full transition-[width] duration-500 ease-[var(--ease-emphasized)] ${capBarColor}`}
+                                  style={{ width: clampPctForCss(row.cap_pct) }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">{fmt.cop(row.amount_cop)}</td>

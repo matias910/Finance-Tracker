@@ -1,6 +1,6 @@
 # Finance Tracker — Product & Engineering Specification
 
-**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.1 (Recurring Rules & Scheduled Transactions)**.
+**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.2 (Smart Cash Reality Check & Optional Soft Category Guardrails)**.
 **Product owner:** Matías
 **Primary source of truth:** The latest reviewed Google Sheets workbook (`Dashboard`, `Transactions`, `Accounts`, `Goals`), frozen as the migration baseline via CSV exports.
 
@@ -39,9 +39,9 @@ This is a personal finance tool, not a generic budgeting product. Do not redesig
 
 ### Explicitly out of scope unless separately approved
 
-- Category budgets or spending caps.
-- Complex bill-forecasting calendars or projected future balances (note: lightweight recurring rules & scheduled transactions with zero future-balance impact are approved in V2 Milestone 7.1).
-- Free-to-Spend estimates (explicitly removed from the workbook).
+- Full zero-based budgeting or mandatory category envelope systems (note: optional, soft monthly COP category guardrails on chosen expense categories are approved in V2 Milestone 7.2).
+- Complex bill-forecasting calendars or projected future balances (note: lightweight recurring rules & scheduled transactions with zero future-balance impact are approved in V2 Milestone 7.1, and a calm current-month Uncommitted Cash reality check breakdown inside `Current Position` is approved in V2 Milestone 7.2).
+- Free-to-Spend estimates as a separate widget or speculative daily allowance (explicitly removed from the workbook).
 - Recent Transactions widget on the Dashboard (explicitly removed from the workbook).
 - `Goal Action` (`Allocate`/`Deallocate`) column or `Week` helper column (explicitly removed from the workbook).
 - Account reconciliation snapshots (`Actual Balance` / `Last Reconciled` columns).
@@ -190,6 +190,12 @@ Reproduce the approved 3×3 Dashboard layout without adding extra widgets:
   - **Exact `Decimal` math & webhook parity:** Matches `Transaction` precision (`Decimal(18, 2)` amount, `Decimal(18, 6)` FX rate). Every auto-posted or user-confirmed transaction triggers `notify_sheets_new_transactions([tx])` via `transaction.on_commit(...)` and bumps `sync_version`.
   - **Data model:** `ScheduledTransaction` (one-off, weekly, biweekly, semimonthly/*quincenal*, monthly, yearly; `auto` vs `confirm` posting modes; pause/resume) and `ScheduledOccurrence` (idempotency & review ledger with unique `(rule, scheduled_date)` constraint).
   - **UI:** Segmented `Ledger | Scheduled` toggle on `/transactions` (with `?tab=scheduled` deep-link support) and a quiet clickable header pill on the Dashboard when confirmations are due (3×3 grid unchanged).
+- **M7.2 — Smart Cash Reality Check (Uncommitted Cash) & Optional Soft Category Guardrails:**
+  - **Strictly lean & calm ($0/mo, zero new dependencies):** No new sidebar navigation tabs, no zero-based budgeting module, and zero changes to the 3×3 Dashboard card grid.
+  - **100% Backend `Decimal` Math & Zero Regression:** Existing Net Worth, Available COP, Goal metrics, Golden Reconciliation tests, and Google Sheets webhook behavior remain 100% untouched.
+  - **Uncommitted Cash (`cash_reality` in `GET /api/dashboard/`):** Computes `uncommitted_cop = available_cop - active_goals_reserved_cop - upcoming_scheduled_expenses_cop` (honestly allowing negative values), where `active_goals_reserved_cop` sums only active-goal (`remaining > 0`) reserved balances held inside `currency == COP` and `is_available == True` accounts (clamped `>= 0` and capped at each goal's overall `reserved`, preventing double-counting of `PiBank`/`Arq USD` reserves), and `upcoming_scheduled_expenses_cop` sums currently `pending` Expense occurrences plus projected active Expense runs in `(today .. end_of_current_month]` (strictly excluding `Income` and `Transfer`). Also surfaces `active_goals_monthly_pace_cop` as an informational footnote (never subtracted from `uncommitted_cop`).
+  - **Optional Soft Category Caps (`CategoryCap`):** Minimal additive model (`category` case-insensitive unique, `monthly_limit_cop > 0`) with `sync_version` signals, authenticated CRUD/upsert API (`/api/category-caps/`), and JSON/CSV ZIP export/import support (backward-compatible with older backups). Enriches `spending_by_category` rows with `cap_limit_cop`, `cap_pct`, `cap_remaining_cop`, and `cap_status` (`ok` < 80%, `warning` 80–99.9%, `exceeded` >= 100%) strictly on single full-calendar-month Dashboard periods (`null` on multi-month / `All Time` / `YTD` / partial-month periods).
+  - **UI:** Calm expandable `Uncommitted` breakdown inside `Current Position` (with Discreet Mode masking and muted terracotta styling when negative) and whisper-thin 3px tonal cap gauges + quiet `Caps` modal inside `Spending by Category`.
 
 ## 10. Open decisions — resolve during `/grill-me`
 

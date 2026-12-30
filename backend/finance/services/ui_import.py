@@ -21,6 +21,7 @@ from finance.models import (
     GOAL_ICON_SLUGS,
     Account,
     AccountType,
+    CategoryCap,
     Currency,
     FinanceSettings,
     FxRate,
@@ -107,6 +108,7 @@ def _import_structured_payload(
     transactions_rows: list[dict[str, Any]],
     fx_rows: list[dict[str, Any]],
     scheduled_rows: list[dict[str, Any]] | None = None,
+    category_cap_rows: list[dict[str, Any]] | None = None,
     net_worth_floor_raw: Any | None,
     dry_run: bool,
 ) -> ImportReport:
@@ -525,6 +527,38 @@ def _import_structured_payload(
             except (ValueError, ValidationError, IntegrityError) as exc:
                 record("scheduled_transactions", idx, ImportRowStatus.REJECTED, str(exc))
 
+        # 6. Category Caps (optional — backward-compatible with older backups)
+        existing_cap_keys = {
+            cat.strip().lower() for cat in CategoryCap.objects.values_list("category", flat=True)
+        }
+        for idx, row in enumerate(category_cap_rows or [], start=1):
+            report.rows_read += 1
+            try:
+                category = str(row.get("category", "")).strip()
+                if not category:
+                    raise ValueError("Category cap name is required.")
+                lower_cat = category.lower()
+                if lower_cat in existing_cap_keys:
+                    record(
+                        "category_caps",
+                        idx,
+                        ImportRowStatus.SKIPPED,
+                        "Category cap already exists.",
+                    )
+                    continue
+                monthly_limit = _strict_decimal(row.get("monthly_limit_cop"), "monthly_limit_cop")
+                if monthly_limit <= Decimal("0"):
+                    raise ValueError("Category cap monthly_limit_cop must be positive.")
+
+                cap = CategoryCap(category=category, monthly_limit_cop=monthly_limit)
+                cap.full_clean()
+                with transaction.atomic():
+                    cap.save()
+                existing_cap_keys.add(lower_cat)
+                record("category_caps", idx, ImportRowStatus.ACCEPTED, "Category cap imported.")
+            except (ValueError, ValidationError, IntegrityError) as exc:
+                record("category_caps", idx, ImportRowStatus.REJECTED, str(exc))
+
         batch.rows_read = report.rows_read
         batch.rows_accepted = report.rows_accepted
         batch.rows_rejected = report.rows_rejected
@@ -617,6 +651,7 @@ def import_uploaded_file(
             transactions_rows=list(payload.get("transactions") or []),
             fx_rows=list(payload.get("fx_rates") or []),
             scheduled_rows=list(payload.get("scheduled_transactions") or []),
+            category_cap_rows=list(payload.get("category_caps") or []),
             net_worth_floor_raw=(
                 settings_block.get("net_worth_floor_cop")
                 if isinstance(settings_block, dict)
@@ -667,6 +702,11 @@ def import_uploaded_file(
                     scheduled_rows=(
                         _read_csv_dicts(tmp_path / "scheduled_transactions.csv")
                         if (tmp_path / "scheduled_transactions.csv").exists()
+                        else []
+                    ),
+                    category_cap_rows=(
+                        _read_csv_dicts(tmp_path / "category_caps.csv")
+                        if (tmp_path / "category_caps.csv").exists()
                         else []
                     ),
                     net_worth_floor_raw=floor_raw,

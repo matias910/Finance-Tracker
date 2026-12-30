@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from finance.models import Currency, Goal, Transaction, TransactionType
+from finance.models import Account, Currency, Goal, Transaction, TransactionType
 from finance.services.money import HUNDRED, ZERO, round_half_up
 
 
@@ -28,6 +28,7 @@ class GoalMetrics:
     remaining_cop: Decimal
     icon: str = ""
     color: str = ""
+    liquid_reserved_cop: Decimal = ZERO
 
 
 def _convert_to_goal_currency(
@@ -60,6 +61,11 @@ def compute_goal_metrics(
     today = as_of_date or timezone.localdate()
     goals = list(Goal.objects.all())
     goal_by_id = {g.id: g for g in goals}
+    liquid_cop_account_ids = set(
+        Account.objects.filter(currency=Currency.COP, is_available=True).values_list(
+            "id", flat=True
+        )
+    )
 
     reserved_totals: dict[int, Decimal] = {g.id: ZERO for g in goals}
     spent_totals: dict[int, Decimal] = {g.id: ZERO for g in goals}
@@ -131,6 +137,24 @@ def compute_goal_metrics(
             target_cop = goal.target_amount
             remaining_cop = remaining
 
+        raw_liquid_reserved = sum(
+            (
+                max(ZERO, amt)
+                for acct_id, amt in reserved_by_account[goal.id].items()
+                if acct_id in liquid_cop_account_ids
+            ),
+            ZERO,
+        )
+        clamped_liquid_native = min(raw_liquid_reserved, max(ZERO, reserved))
+        if goal.currency == Currency.USD:
+            liquid_reserved_cop = (
+                round_half_up(clamped_liquid_native * reference_rate, places=2)
+                if reference_rate > ZERO
+                else ZERO
+            )
+        else:
+            liquid_reserved_cop = round_half_up(clamped_liquid_native, places=2)
+
         results.append(
             GoalMetrics(
                 goal_id=goal.id,
@@ -148,6 +172,7 @@ def compute_goal_metrics(
                 remaining_cop=remaining_cop,
                 icon=goal.icon,
                 color=goal.color,
+                liquid_reserved_cop=liquid_reserved_cop,
             )
         )
 

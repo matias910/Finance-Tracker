@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from "react";
-import { Check, Pencil, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Check, ChevronDown, Pencil, X } from "lucide-react";
 
+import { Collapsible } from "../../components/motion";
 import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
 import { useFormatters } from "../../lib/appSettings";
 import { useT } from "../../lib/i18n";
@@ -8,13 +10,15 @@ import {
   clampPctForCss,
   formatDecimalInputDisplay,
   isNegativeMoney,
+  isZeroMoney,
   parseDecimalInputToApiString,
 } from "../../lib/money";
-import type { CurrentPosition } from "../../lib/types";
+import type { CashReality, CurrentPosition } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
 
 interface CurrentPositionCardProps {
   position: CurrentPosition;
+  cashReality?: CashReality;
   onUpdateFloor: (newFloorCop: string) => Promise<void>;
   isUpdatingFloor: boolean;
   isOffline?: boolean;
@@ -23,6 +27,7 @@ interface CurrentPositionCardProps {
 
 export function CurrentPositionCard({
   position,
+  cashReality,
   onUpdateFloor,
   isUpdatingFloor,
   isOffline = false,
@@ -35,9 +40,12 @@ export function CurrentPositionCard({
     formatDecimalInputDisplay(position.net_worth_floor_cop, fmt.numberFormat),
   );
   const [floorError, setFloorError] = useState<string | null>(null);
+  const [uncommittedOpen, setUncommittedOpen] = useState(false);
 
   const bufferNegative = isNegativeMoney(position.buffer_cop);
   const isSafe = position.floor_status === "SAFE";
+  const uncommittedNegative = cashReality ? isNegativeMoney(cashReality.uncommitted_cop) : false;
+  const hasGoalPace = cashReality ? !isZeroMoney(cashReality.active_goals_monthly_pace_cop) : false;
 
   const handleFloorSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -209,6 +217,84 @@ export function CurrentPositionCard({
         </div>
 
         {floorError && <p className="text-xs text-expense">{floorError}</p>}
+
+        {/* Smart Cash Reality Check (Uncommitted Cash) */}
+        {cashReality && (
+          <div className="rounded-2xl bg-surface-2/80 px-3.5 py-2.5">
+            <button
+              type="button"
+              onClick={() => setUncommittedOpen((prev) => !prev)}
+              aria-expanded={uncommittedOpen}
+              aria-label={t("dash.toggleUncommitted")}
+              className="flex w-full items-center justify-between gap-2 text-left transition hover:opacity-90 focus:outline-none"
+            >
+              <span className="text-[11px] font-medium text-muted">{t("dash.uncommitted")}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <MoneyDisplay
+                  value={fmt.cop(cashReality.uncommitted_cop)}
+                  className={`text-xs font-semibold ${
+                    uncommittedNegative ? "text-expense" : "text-ink"
+                  }`}
+                />
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-subtle transition-transform duration-200 ${
+                    uncommittedOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </span>
+            </button>
+
+            <Collapsible open={uncommittedOpen}>
+              <div className="mt-2.5 space-y-1.5 border-t border-hairline pt-2.5 text-[11px]">
+                <div className="flex items-center justify-between gap-2 text-muted">
+                  <span>{t("dash.availableCash")}</span>
+                  <span className="font-medium text-ink tabular-nums">
+                    {fmt.cop(cashReality.available_cop)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-muted">
+                  <span>− {t("dash.reservedForGoals")}</span>
+                  <span className="tabular-nums">
+                    {fmt.cop(cashReality.active_goals_reserved_cop)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-muted">
+                  {cashReality.upcoming_scheduled_count > 0 ? (
+                    <Link
+                      to="/transactions?tab=scheduled"
+                      className="underline decoration-hairline-strong underline-offset-2 transition hover:text-accent"
+                    >
+                      − {t("dash.upcomingScheduled")} ({cashReality.upcoming_scheduled_count})
+                    </Link>
+                  ) : (
+                    <span>
+                      − {t("dash.upcomingScheduled")} ({cashReality.upcoming_scheduled_count})
+                    </span>
+                  )}
+                  <span className="tabular-nums">
+                    {fmt.cop(cashReality.upcoming_scheduled_expenses_cop)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-hairline pt-1.5 font-semibold">
+                  <span className="text-ink">{t("dash.uncommittedCash")}</span>
+                  <MoneyDisplay
+                    value={fmt.cop(cashReality.uncommitted_cop)}
+                    className={uncommittedNegative ? "text-expense" : "text-positive"}
+                  />
+                </div>
+
+                {hasGoalPace && (
+                  <p className="pt-0.5 text-[10px] text-subtle tabular-nums">
+                    {t("dash.monthlyGoalPace")}:{" "}
+                    {fmt.cop(cashReality.active_goals_monthly_pace_cop)}
+                    {t("goal.perMonth")}
+                  </p>
+                )}
+              </div>
+            </Collapsible>
+          </div>
+        )}
       </div>
     </DashboardCard>
   );

@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.db import models
 from django.db.models import CheckConstraint, Q, UniqueConstraint
+from django.db.models.functions import Lower
 
 
 class Currency(models.TextChoices):
@@ -484,3 +485,26 @@ class ScheduledOccurrence(models.Model):
 
     def __str__(self) -> str:
         return f"Occurrence #{self.pk} rule={self.rule_id} {self.scheduled_date} [{self.status}]"
+
+
+class CategoryCap(models.Model):
+    category = models.CharField(max_length=120, unique=True)
+    monthly_limit_cop = models.DecimalField(max_digits=18, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["category", "id"]
+        constraints = [
+            CheckConstraint(
+                condition=Q(monthly_limit_cop__gt=Decimal("0.00")),
+                name="category_cap_limit_positive",
+            ),
+            UniqueConstraint(
+                Lower("category"),
+                name="uniq_category_cap_lower_category",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.category}: {self.monthly_limit_cop} COP/mo"

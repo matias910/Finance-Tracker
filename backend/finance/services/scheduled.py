@@ -26,7 +26,7 @@ from finance.services.fx import (
     create_transaction,
     resolve_live_fx_rate,
 )
-from finance.services.money import ZERO, to_decimal
+from finance.services.money import ZERO, round_half_up, to_decimal
 from finance.services.sheets_webhook import notify_sheets_new_transactions
 
 MAX_OCCURRENCES_PER_RULE = 60
@@ -666,3 +666,84 @@ def get_pending_scheduled_count() -> int:
     return ScheduledOccurrence.objects.filter(
         status=ScheduledOccurrenceStatus.PENDING,
     ).count()
+
+
+def _scheduled_rule_amount_cop(
+    rule: ScheduledTransaction,
+    reference_rate: Decimal | None,
+) -> Decimal:
+    if rule.currency == Currency.COP:
+        return rule.amount
+    rate = rule.fx_rate if rule.fx_rate is not None else reference_rate
+    if rate is None or rate <= ZERO:
+        return ZERO
+    return rule.amount * rate
+
+
+def compute_upcoming_month_scheduled_expenses(
+    reference_rate: Decimal | None,
+    *,
+    as_of_date: date | None = None,
+) -> tuple[Decimal, int]:
+    """Compute remaining scheduled Expense outflows (COP) and count for the current month.
+
+    Includes:
+    - All currently ``pending`` Expense ``ScheduledOccurrence`` items (overdue or due today).
+    - Future projected runs of active Expense ``ScheduledTransaction`` rules in
+      ``(today .. end_of_current_month]``, stepping from each rule's ``next_run_date``
+      and deduplicating against already-materialized occurrences.
+    Strictly excludes Income and Transfer rules.
+    """
+    today = as_of_date or timezone.localdate()
+    last_day = calendar.monthrange(today.year, today.month)[1]
+    month_end = date(today.year, today.month, last_day)
+
+    total_cop = ZERO
+    count = 0
+    counted_pairs: set[tuple[int, date]] = set()
+
+    pending_expenses = ScheduledOccurrence.objects.select_related("rule").filter(
+        status=ScheduledOccurrenceStatus.PENDING,
+        rule__transaction_type=ScheduledTransactionType.EXPENSE,
+    )
+    for occ in pending_expenses:
+        total_cop += _scheduled_rule_amount_cop(occ.rule, reference_rate)
+        count += 1
+        counted_pairs.add((occ.rule_id, occ.scheduled_date))
+
+    active_expense_rules = list(
+        ScheduledTransaction.objects.filter(
+            is_active=True,
+            transaction_type=ScheduledTransactionType.EXPENSE,
+            next_run_date__isnull=False,
+            next_run_date__lte=month_end,
+        )
+    )
+    if active_expense_rules:
+        rule_ids = [r.id for r in active_expense_rules]
+        existing_future_pairs = set(
+            ScheduledOccurrence.objects.filter(
+                rule_id__in=rule_ids,
+                scheduled_date__gt=today,
+                scheduled_date__lte=month_end,
+            ).values_list("rule_id", "scheduled_date")
+        )
+        tomorrow = today + timedelta(days=1)
+
+        for rule in active_expense_rules:
+            cursor = rule.next_run_date
+            if cursor is None:
+                continue
+            if cursor <= today:
+                cursor = compute_next_run_on_or_after(rule, tomorrow)
+            steps = 0
+            while cursor is not None and cursor <= month_end and steps < 31:
+                pair = (rule.id, cursor)
+                if pair not in counted_pairs and pair not in existing_future_pairs:
+                    total_cop += _scheduled_rule_amount_cop(rule, reference_rate)
+                    count += 1
+                    counted_pairs.add(pair)
+                cursor = compute_next_run_date(rule, cursor)
+                steps += 1
+
+    return round_half_up(total_cop, places=2), count

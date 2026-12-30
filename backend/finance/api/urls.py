@@ -5,6 +5,8 @@ from django.urls import path
 from finance.api.views import (
     AccountDetailView,
     AccountListCreateView,
+    CategoryCapDetailView,
+    CategoryCapListCreateView,
     ChangePasswordView,
     CsrfBootstrapView,
     DashboardView,
@@ -80,6 +82,13 @@ urlpatterns = [
     # Goals
     path("goals/", GoalListCreateView.as_view(), name="api-goal-list"),
     path("goals/<int:pk>/", GoalDetailView.as_view(), name="api-goal-detail"),
+    # Optional Soft Category Caps (V2 Milestone 7.2)
+    path("category-caps/", CategoryCapListCreateView.as_view(), name="api-category-cap-list"),
+    path(
+        "category-caps/<int:pk>/",
+        CategoryCapDetailView.as_view(),
+        name="api-category-cap-detail",
+    ),
     # Dashboard, Health, Settings, Export & Sync
     path("dashboard/", DashboardView.as_view(), name="api-dashboard"),
     path("health/", HealthView.as_view(), name="api-health"),

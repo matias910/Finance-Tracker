@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from finance.models import Transaction, TransactionType
+from finance.models import CategoryCap, Currency, Transaction, TransactionType
 from finance.services.fx import FxRateSnapshot, resolve_cop_equivalent
 from finance.services.goals import GoalMetrics, get_dashboard_goals
 from finance.services.ledger import (
@@ -18,6 +18,7 @@ from finance.services.ledger import (
     compute_net_worth_evolution,
 )
 from finance.services.money import HUNDRED, ZERO, round_half_up
+from finance.services.scheduled import compute_upcoming_month_scheduled_expenses
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,20 @@ class CategoryBreakdownRow:
     category: str
     amount_cop: Decimal
     pct: Decimal
+    cap_limit_cop: Decimal | None = None
+    cap_pct: Decimal | None = None
+    cap_remaining_cop: Decimal | None = None
+    cap_status: str | None = None
+
+
+@dataclass(frozen=True)
+class CashReality:
+    available_cop: Decimal
+    active_goals_reserved_cop: Decimal
+    upcoming_scheduled_expenses_cop: Decimal
+    upcoming_scheduled_count: int
+    uncommitted_cop: Decimal
+    active_goals_monthly_pace_cop: Decimal
 
 
 @dataclass(frozen=True)
@@ -58,6 +73,7 @@ class DashboardReport:
     end_date: date | None
     fx: FxRateSnapshot
     current_position: CurrentPosition
+    cash_reality: CashReality
     cop_share_pct: Decimal
     usd_share_pct: Decimal
     spending_by_category: list[CategoryBreakdownRow]
@@ -159,6 +175,57 @@ def compute_period_cash_flow(
     )
 
 
+def _is_single_calendar_month(start_date: date | None, end_date: date | None) -> bool:
+    if start_date is None or end_date is None:
+        return False
+    if start_date.year != end_date.year or start_date.month != end_date.month:
+        return False
+    if start_date.day != 1:
+        return False
+    last_day = calendar.monthrange(end_date.year, end_date.month)[1]
+    return end_date.day == last_day
+
+
+def compute_cash_reality(
+    *,
+    available_cop: Decimal,
+    active_goals: list[GoalMetrics],
+    reference_rate: Decimal | None,
+    as_of_date: date | None = None,
+) -> CashReality:
+    """Compute honest liquid Uncommitted Cash and informational monthly goal pace."""
+    active_goals_reserved_cop = round_half_up(
+        sum((goal.liquid_reserved_cop for goal in active_goals), ZERO),
+        places=2,
+    )
+    upcoming_cop, upcoming_count = compute_upcoming_month_scheduled_expenses(
+        reference_rate=reference_rate,
+        as_of_date=as_of_date,
+    )
+    uncommitted_cop = round_half_up(
+        available_cop - active_goals_reserved_cop - upcoming_cop,
+        places=2,
+    )
+
+    pace_cop = ZERO
+    for goal in active_goals:
+        if goal.currency == Currency.USD:
+            if reference_rate is not None and reference_rate > ZERO:
+                pace_cop += goal.req_monthly * reference_rate
+        else:
+            pace_cop += goal.req_monthly
+    pace_cop = round_half_up(pace_cop, places=2)
+
+    return CashReality(
+        available_cop=round_half_up(available_cop, places=2),
+        active_goals_reserved_cop=active_goals_reserved_cop,
+        upcoming_scheduled_expenses_cop=upcoming_cop,
+        upcoming_scheduled_count=upcoming_count,
+        uncommitted_cop=uncommitted_cop,
+        active_goals_monthly_pace_cop=pace_cop,
+    )
+
+
 def compute_category_breakdown(
     transaction_type: str | TransactionType,
     reference_rate: Decimal,
@@ -183,11 +250,45 @@ def compute_category_breakdown(
             totals[cat] = ZERO
         totals[cat] += resolve_cop_equivalent(txn, reference_rate)
 
+    caps_by_lower: dict[str, Decimal] = {}
+    if transaction_type == TransactionType.EXPENSE and _is_single_calendar_month(
+        start_date, end_date
+    ):
+        caps_by_lower = {
+            cap.category.strip().lower(): cap.monthly_limit_cop for cap in CategoryCap.objects.all()
+        }
+
     grand_total = sum(totals.values(), ZERO)
     rows: list[CategoryBreakdownRow] = []
     for cat, amt in totals.items():
         pct = round_half_up((amt / grand_total) * HUNDRED, places=2) if grand_total > ZERO else ZERO
-        rows.append(CategoryBreakdownRow(category=cat, amount_cop=amt, pct=pct))
+        cap_limit = caps_by_lower.get(cat.strip().lower())
+        if cap_limit is not None and cap_limit > ZERO:
+            cap_pct = round_half_up((amt / cap_limit) * HUNDRED, places=1)
+            cap_remaining = round_half_up(cap_limit - amt, places=2)
+            if amt >= cap_limit:
+                cap_status = "exceeded"
+            elif amt * HUNDRED >= cap_limit * Decimal("80"):
+                cap_status = "warning"
+            else:
+                cap_status = "ok"
+        else:
+            cap_limit = None
+            cap_pct = None
+            cap_remaining = None
+            cap_status = None
+
+        rows.append(
+            CategoryBreakdownRow(
+                category=cat,
+                amount_cop=amt,
+                pct=pct,
+                cap_limit_cop=cap_limit,
+                cap_pct=cap_pct,
+                cap_remaining_cop=cap_remaining,
+                cap_status=cap_status,
+            )
+        )
     return rows
 
 
@@ -396,6 +497,12 @@ def build_dashboard_report(
         end_date=end_date,
     )
     active_goals = get_dashboard_goals(reference_rate=ref_rate, as_of_date=as_of_date)
+    cash_reality = compute_cash_reality(
+        available_cop=position.available_cop,
+        active_goals=active_goals,
+        reference_rate=ref_rate,
+        as_of_date=as_of_date,
+    )
     health = run_integrity_checks(reference_rate=ref_rate)
     failing_count = sum(1 for c in health.checks if not c.passed)
     if not health.expense_category_reconciliation_ok:
@@ -409,6 +516,7 @@ def build_dashboard_report(
         end_date=end_date,
         fx=fx_snapshot,
         current_position=position,
+        cash_reality=cash_reality,
         cop_share_pct=cop_share_pct,
         usd_share_pct=usd_share_pct,
         spending_by_category=spending_by_category,

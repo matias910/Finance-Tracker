@@ -11,6 +11,7 @@ export const queryKeys = {
   transactionsAll: ["transactions"] as const,
   scheduled: ["scheduled"] as const,
   categories: ["transactions", "categories"] as const,
+  categoryCaps: ["category-caps"] as const,
   goals: ["goals"] as const,
   settings: ["settings"] as const,
   sheetsStatus: ["integrations", "sheets-status"] as const,
@@ -25,6 +26,7 @@ export function invalidateFinanceData(queryClient: QueryClient): Promise<void[]>
     queryClient.invalidateQueries({ queryKey: queryKeys.transactionsAll }),
     queryClient.invalidateQueries({ queryKey: queryKeys.scheduled }),
     queryClient.invalidateQueries({ queryKey: queryKeys.categories }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.categoryCaps }),
     queryClient.invalidateQueries({ queryKey: queryKeys.goals }),
     queryClient.invalidateQueries({ queryKey: queryKeys.settings }),
   ]);

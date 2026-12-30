@@ -162,10 +162,38 @@ export interface HealthReport {
   missing_fx_usd_count: number;
 }
 
+export type CategoryCapStatus = "ok" | "warning" | "exceeded";
+
 export interface CategoryBreakdownRow {
   category: string;
   amount_cop: string;
   pct: string;
+  cap_limit_cop?: string | null;
+  cap_pct?: string | null;
+  cap_remaining_cop?: string | null;
+  cap_status?: CategoryCapStatus | null;
+}
+
+export interface CashReality {
+  available_cop: string;
+  active_goals_reserved_cop: string;
+  upcoming_scheduled_expenses_cop: string;
+  upcoming_scheduled_count: number;
+  uncommitted_cop: string;
+  active_goals_monthly_pace_cop: string;
+}
+
+export interface CategoryCap {
+  id: number;
+  category: string;
+  monthly_limit_cop: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CategoryCapWritePayload {
+  category: string;
+  monthly_limit_cop: string;
 }
 
 export interface MonthlyNetWorthPoint {
@@ -227,6 +255,7 @@ export interface DashboardReport {
     missing_fx_usd_count: number;
   };
   current_position: CurrentPosition;
+  cash_reality?: CashReality;
   spending_by_category: CategoryBreakdownRow[];
   income_by_category: CategoryBreakdownRow[];
   net_worth_evolution: MonthlyNetWorthPoint[];

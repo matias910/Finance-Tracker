@@ -3,6 +3,8 @@ import type {
   Account,
   AccountWritePayload,
   AuthUser,
+  CategoryCap,
+  CategoryCapWritePayload,
   DashboardReport,
   FinanceSettings,
   FxRateSnapshot,
@@ -264,6 +266,15 @@ export const api = {
   updateGoal: (id: number, payload: Partial<GoalWritePayload>) =>
     apiFetch<GoalMetrics>(`/api/goals/${id}/`, { method: "PATCH", body: payload }),
   deleteGoal: (id: number) => apiFetch<void>(`/api/goals/${id}/`, { method: "DELETE" }),
+
+  // Optional Soft Category Caps (V2 Milestone 7.2)
+  listCategoryCaps: () => apiFetch<CategoryCap[]>("/api/category-caps/"),
+  upsertCategoryCap: (payload: CategoryCapWritePayload) =>
+    apiFetch<CategoryCap>("/api/category-caps/", { method: "POST", body: payload }),
+  updateCategoryCap: (id: number, payload: Partial<CategoryCapWritePayload>) =>
+    apiFetch<CategoryCap>(`/api/category-caps/${id}/`, { method: "PATCH", body: payload }),
+  deleteCategoryCap: (id: number) =>
+    apiFetch<void>(`/api/category-caps/${id}/`, { method: "DELETE" }),
 
   // Live Sync
   syncVersion: () => apiFetch<SyncVersionResponse>("/api/sync-version/"),
