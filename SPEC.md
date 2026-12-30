@@ -1,6 +1,6 @@
 # Finance Tracker — Product & Engineering Specification
 
-**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.4 (Apple-Inspired Smoked-Glass Atmosphere & Visual Materiality Overhaul)**.
+**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.5a (Mobile 60fps Engine Tune & Accounts Wallet Stack Performance Overhaul)**.
 **Product owner:** Matías
 **Primary source of truth:** The latest reviewed Google Sheets workbook (`Dashboard`, `Transactions`, `Accounts`, `Goals`), frozen as the migration baseline via CSV exports.
 
@@ -205,6 +205,11 @@ Reproduce the approved 3×3 Dashboard layout without adding extra widgets:
   - **Swappable Atmosphere Preference:** Persisted in `localStorage` (`ft:atmosphere`) and synced synchronously on `<html data-atmosphere="...">` at boot to prevent FOUC (`midnight` default with dark pine-teal silk washes, `twilight` with midnight-indigo and muted warm-plum washes, and `obsidian` pure matte carbon with neutral overhead sheen; plus refined frosted-pearl Light Mode counterparts), selectable live from `Settings`.
   - **Smoked-Glass Materiality & Accessibility:** Static multi-stop CSS radial gradient backdrop with an ultra-subtle procedural inline SVG film-grain overlay (zero animated full-screen blurs, zero external wallpaper assets), translucent smoked-glass surfaces (`.glass-surface`, `.glass-chrome`, `.glass-modal`) with specular top catchlights, neutral-frosted top sheen replacing localized green card glows, and graceful solid-surface fallback under `@media (prefers-reduced-transparency: reduce)`. Preserves bespoke physical card finishes (`AccountWalletCard`) and the calibrated Watch-Bezel SVG dial (`GoalSpotlightDial`).
   - **Apple Chrome Restraint:** De-greens the global chrome—warm-ivory/alabaster desktop `+ Quick Log N` pill (deep obsidian in Light Mode), frosted neutral active sidebar pills, and smoked-glass segmented tracks/filter chips—reserving emerald for the brand mark, positive money, goal progress indicators, and intentional page-level CTAs.
+- **M7.5a — Mobile 60fps Engine Tune & Accounts Wallet Stack Performance Overhaul:**
+  - **100% frontend CSS/UI performance work ($0/mo):** Zero backend changes, zero DB migrations, zero new npm dependencies, and zero changes to accounting calculations, layouts, Discreet Mode, offline safety, or EN/ES i18n parity.
+  - **Desktop Smoked-Glass Preserved:** Desktop (`>= 769px` fine pointer) retains the exact M7.4 Smoked-Glass Atmosphere (`Midnight`, `Twilight`, `Obsidian`, Light Mode, SVG film grain, and `24px`–`28px` frosted glass blurs) untouched.
+  - **Mobile / Touch GPU Tier (`@media (max-width: 768px), (hover: none) and (pointer: coarse)`):** Promotes `.app-atmosphere` onto a static GPU layer (`transform: translateZ(0)`), disables the full-screen tiled SVG `feTurbulence` grain layer (`.app-atmosphere::after { display: none; }`), dials `.glass-surface` down to `blur(8px)` and `.glass-chrome`/`.glass-modal` to `blur(10px)`–`blur(12px)` with bumped translucent opacity, removes live blur on `.glass-segment-track` on mobile and whenever nested inside `.glass-surface`/`.glass-modal`, and preserves `@media (prefers-reduced-transparency: reduce)` solid fallbacks.
+  - **Compositor-Only Wallet Stack & Cross-Page Scroll Hygiene:** Eliminates `transition-all` and dynamic `shadow-2xl` repaints on `WalletStackCard`, moves wallet card shadows into cascade-safe CSS tokens (`--wallet-card-shadow`) with a single tight static elevation shadow on mobile, isolates layout/style via `contain: layout style`, removes nested `backdrop-blur-md` inside Dashboard chart tooltips, and narrows broad `transition`/`transition-all` on scrolling lists and scheduled modals to explicit compositor-safe properties.
 
 ## 10. Open decisions — resolve during `/grill-me`
 

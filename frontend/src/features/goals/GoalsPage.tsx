@@ -272,7 +272,7 @@ export function GoalsPage() {
         type="button"
         onClick={() => setSelectedGoalId(goal.id)}
         aria-pressed={isSelected}
-        className={`group relative flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition duration-150 active:scale-[0.985] ${
+        className={`group relative flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition-[background-color,color,transform] duration-150 active:scale-[0.985] ${
           isSelected ? "bg-surface-2 text-ink" : "text-ink/90 hover:bg-surface-hover/65"
         }`}
       >
@@ -767,7 +767,7 @@ export function GoalsPage() {
                   return (
                     <tr
                       key={goal.id}
-                      className={`transition hover:bg-surface-hover/50 ${
+                      className={`transition-colors hover:bg-surface-hover/50 ${
                         completed ? "text-muted" : "text-ink"
                       }`}
                     >

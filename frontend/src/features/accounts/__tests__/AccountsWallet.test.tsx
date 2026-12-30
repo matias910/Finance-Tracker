@@ -215,10 +215,20 @@ describe("AccountsPage — Tactile Wallet Experience (M6.7)", () => {
     expect(screen.getByRole("button", { name: /edit account nu main/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /delete account nu main/i })).toBeInTheDocument();
 
+    // M7.5a GPU guardrails: compositor-only transition, cascade-safe elevation, no shadow-2xl or backdrop-blur
+    const nuCard = nuTrigger.closest("article");
+    expect(nuCard?.className).toContain("wallet-stack-card");
+    expect(nuCard?.className).toContain("wallet-card-elevation");
+    expect(nuCard?.className).toContain("transition-transform");
+    expect(nuCard?.className).not.toContain("transition-all");
+    expect(nuCard?.className).not.toContain("shadow-2xl");
+    expect(nuCard?.className).not.toContain("backdrop-blur");
+
     // Next card receives positive top margin clearance instead of negative overlap
     const piCard = screen.getByRole("button", { name: /pibank/i }).closest("article");
     expect(piCard?.className).toContain("mt-3.5");
     expect(piCard?.className).not.toContain("-mt-5");
+    expect(piCard?.className).not.toContain("transition-all");
 
     // Tap again to collapse
     await user.click(nuTrigger);

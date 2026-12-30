@@ -247,7 +247,7 @@ export function AccountsPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSelectFilter(opt.value)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] active:scale-[0.97] ${
                   active
                     ? "glass-segment-active border-black/10 dark:border-white/14"
                     : "glass-segment-track text-muted hover:text-ink"
@@ -278,7 +278,7 @@ export function AccountsPage() {
               type="button"
               aria-pressed={viewMode === "wallet"}
               onClick={() => handleSelectView("wallet")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                 viewMode === "wallet" ? "glass-segment-active" : "text-muted hover:text-ink"
               }`}
             >
@@ -289,7 +289,7 @@ export function AccountsPage() {
               type="button"
               aria-pressed={viewMode === "list"}
               onClick={() => handleSelectView("list")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                 viewMode === "list" ? "glass-segment-active" : "text-muted hover:text-ink"
               }`}
             >
@@ -562,7 +562,7 @@ export function AccountsPage() {
                   return (
                     <tr
                       key={acc.id}
-                      className={`transition hover:bg-surface-hover/50 ${
+                      className={`transition-colors hover:bg-surface-hover/50 ${
                         acc.is_active ? "text-ink" : "text-subtle"
                       }`}
                     >

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   Banknote,
   ChevronDown,
@@ -29,6 +30,7 @@ interface BaseAccountCardProps {
 }
 
 function EmvChipSvg() {
+  const gradId = useId();
   return (
     <svg
       width="28"
@@ -44,7 +46,7 @@ function EmvChipSvg() {
         width="26.5"
         height="18.5"
         rx="3.75"
-        fill="url(#emv-grad)"
+        fill={`url(#${gradId})`}
         stroke="rgba(255,255,255,0.38)"
         strokeWidth="0.9"
       />
@@ -54,7 +56,7 @@ function EmvChipSvg() {
         strokeWidth="0.85"
       />
       <defs>
-        <linearGradient id="emv-grad" x1="0" y1="0" x2="28" y2="20" gradientUnits="userSpaceOnUse">
+        <linearGradient id={gradId} x1="0" y1="0" x2="28" y2="20" gradientUnits="userSpaceOnUse">
           <stop stopColor="#E6DCC8" stopOpacity="0.88" />
           <stop offset="0.55" stopColor="#C8BA9E" stopOpacity="0.78" />
           <stop offset="1" stopColor="#A9997C" stopOpacity="0.82" />
@@ -350,8 +352,8 @@ export function WalletStackCard({
       data-archetype={style.archetype}
       data-expanded={isExpanded ? "true" : "false"}
       style={{ ...style.surfaceStyle, zIndex: isExpanded ? 20 : index + 1 }}
-      className={`relative overflow-hidden rounded-[22px] transition-all duration-[var(--dur-slow)] ease-[var(--ease-emphasized)] ${overlapClass} ${style.containerClass} ${
-        isExpanded ? "-translate-y-0.5 shadow-2xl" : ""
+      className={`wallet-stack-card relative overflow-hidden rounded-[22px] transition-transform duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${overlapClass} ${style.containerClass} ${
+        isExpanded ? "-translate-y-0.5 ring-white/25 dark:ring-white/25" : "translate-y-0"
       } ${account.is_active ? "" : "opacity-70"}`}
     >
       <CardSurfaceDecor style={style} />
@@ -466,7 +468,7 @@ export function WalletStackCard({
               title={isOffline ? t("common.offlineDisabled") : t("acc.edit")}
               onClick={() => onEdit(account)}
               aria-label={`Edit account ${account.name}`}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-[11px] font-medium text-white transition hover:bg-white/20 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-[11px] font-medium text-white transition-[background-color,transform] hover:bg-white/20 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
             >
               <Pencil className="h-3 w-3" />
               {t("acc.edit")}
@@ -477,7 +479,7 @@ export function WalletStackCard({
               title={isOffline ? t("common.offlineDisabled") : t("acc.delete")}
               onClick={() => onDelete(account.id)}
               aria-label={`Delete account ${account.name}`}
-              className="inline-flex items-center gap-1.5 rounded-full bg-rose-400/18 px-3 py-1.5 text-[11px] font-medium text-rose-100 transition hover:bg-rose-400/28 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
+              className="inline-flex items-center gap-1.5 rounded-full bg-rose-400/18 px-3 py-1.5 text-[11px] font-medium text-rose-100 transition-[background-color,transform] hover:bg-rose-400/28 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35"
             >
               <Trash2 className="h-3 w-3" />
               {t("acc.delete")}
@@ -507,7 +509,7 @@ export function ObligationSlip({
   return (
     <article
       data-archetype={style.archetype}
-      className={`relative flex flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition ${style.containerClass} ${
+      className={`relative flex flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-colors ${style.containerClass} ${
         account.is_active ? "" : "opacity-65"
       }`}
     >

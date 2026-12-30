@@ -161,7 +161,7 @@ export function MonthlyOverviewCard({
                   if (!active || !payload?.length) return null;
                   const row = payload[0].payload as BarDatum;
                   return (
-                    <div className="rounded-2xl border border-hairline-strong bg-surface/90 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-md">
+                    <div className="rounded-2xl border border-hairline-strong bg-surface/95 px-3.5 py-2.5 text-xs shadow-lg">
                       <div className="text-[11px] font-medium text-muted">{row.label}</div>
                       <div className="mt-1.5 flex items-center justify-between gap-4 text-positive tabular-nums">
                         <span>Income</span>

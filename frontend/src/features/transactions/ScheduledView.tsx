@@ -429,7 +429,7 @@ export function ScheduledView({
               aria-hidden="true"
             />
             <div
-              className={`glass-modal relative z-10 w-full max-w-md rounded-3xl p-6 transition-all duration-200 ${
+              className={`glass-modal relative z-10 w-full max-w-md rounded-3xl p-6 transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
                 deletePresence.state === "open" ? "scale-100 opacity-100" : "scale-95 opacity-0"
               }`}
             >
@@ -673,7 +673,7 @@ function ConfirmOccurrenceModal({
         />
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className={`glass-modal relative z-10 w-full max-w-md space-y-4 rounded-3xl p-6 transition-all duration-200 ${
+          className={`glass-modal relative z-10 w-full max-w-md space-y-4 rounded-3xl p-6 transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
             presence.state === "open" ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >
@@ -924,7 +924,7 @@ function ScheduledRuleFormModal({
         />
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className={`glass-modal relative z-10 max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl p-6 transition-all duration-200 ${
+          className={`glass-modal relative z-10 max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl p-6 transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
             presence.state === "open" ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >

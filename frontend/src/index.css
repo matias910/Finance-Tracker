@@ -53,6 +53,7 @@
   --glass-segment-active-bg: rgba(255, 255, 255, 0.92);
   --glass-segment-active-shadow:
     0 1px 3px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --wallet-card-shadow: 0 12px 28px -12px rgba(15, 23, 20, 0.34);
   --grain-opacity: 0.018;
 
   /* Default Atmosphere (Midnight — Light Frosted Pearl counterpart) */
@@ -123,6 +124,7 @@
   --glass-segment-active-bg: rgba(255, 255, 255, 0.11);
   --glass-segment-active-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 4px rgba(0, 0, 0, 0.22);
+  --wallet-card-shadow: 0 10px 28px -10px rgba(0, 0, 0, 0.72);
   --grain-opacity: 0.022;
 
   /* Default Atmosphere (Midnight — Dark Pine-Teal Silk Washes on Deep Obsidian) */
@@ -288,6 +290,7 @@
 .app-atmosphere {
   background-color: var(--canvas);
   background-image: var(--atmosphere-bg);
+  transform: translateZ(0);
 }
 
 .app-atmosphere::after {
@@ -339,6 +342,65 @@
   background-color: var(--glass-segment-active-bg);
   color: var(--ink);
   box-shadow: var(--glass-segment-active-shadow);
+}
+
+/* Prevent nested double-blurring when segmented tracks sit inside frosted surfaces or modals */
+.glass-surface .glass-segment-track,
+.glass-modal .glass-segment-track {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Cascade-safe physical wallet card elevation (desktop rich shadow -> mobile tight static shadow) */
+.wallet-card-elevation {
+  box-shadow: var(--wallet-card-shadow);
+}
+
+.wallet-stack-card {
+  contain: layout style;
+}
+
+/* Mobile / Touch GPU Tier — preserves desktop (>=769px fine pointer) Smoked-Glass untouched */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  :root {
+    --glass-surface: rgba(255, 255, 255, 0.86);
+    --glass-chrome: rgba(248, 249, 247, 0.88);
+    --glass-modal: rgba(255, 255, 255, 0.94);
+    --glass-segment-bg: rgba(15, 23, 42, 0.06);
+    --wallet-card-shadow: 0 4px 12px rgba(15, 23, 20, 0.16);
+  }
+
+  :root.dark {
+    --glass-surface: rgba(20, 23, 26, 0.78);
+    --glass-chrome: rgba(12, 15, 17, 0.82);
+    --glass-modal: rgba(18, 21, 24, 0.92);
+    --glass-segment-bg: rgba(255, 255, 255, 0.06);
+    --wallet-card-shadow: 0 4px 12px rgba(0, 0, 0, 0.34);
+  }
+
+  .app-atmosphere::after {
+    display: none;
+  }
+
+  .glass-surface {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .glass-chrome {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .glass-modal {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .glass-segment-track {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {

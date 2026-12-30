@@ -922,7 +922,7 @@ export function TransactionsPage() {
                         <section
                           key={group.date}
                           data-testid={`statement-group-${group.date}`}
-                          className="glass-surface overflow-hidden rounded-3xl"
+                          className="glass-surface [contain:layout_style] overflow-hidden rounded-3xl"
                         >
                           {/* Elevated Tonal Day Header Strip + Right-Aligned Tinted Daily Net Pills */}
                           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-2/45 px-4 py-2.5 sm:px-5">
@@ -1006,7 +1006,7 @@ export function TransactionsPage() {
                                       setMobileReceiptOpen(true);
                                     }
                                   }}
-                                  className={`relative flex w-full items-center gap-3 px-4 py-3 text-left transition duration-150 active:scale-[0.985] sm:px-5 ${
+                                  className={`relative flex w-full items-center gap-3 px-4 py-3 text-left transition-[background-color,transform] duration-150 active:scale-[0.985] sm:px-5 ${
                                     isSelected
                                       ? "lg:bg-surface-2 hover:bg-surface-2/80"
                                       : "hover:bg-surface-hover/55"
@@ -1162,7 +1162,7 @@ export function TransactionsPage() {
                       const badge = getCategoryIconBadge(txn.category, txn.transaction_type);
                       const Icon = badge.icon;
                       return (
-                        <tr key={txn.id} className="transition hover:bg-surface-hover/50">
+                        <tr key={txn.id} className="transition-colors hover:bg-surface-hover/50">
                           <td className="whitespace-nowrap px-4 py-3 text-muted tabular-nums">
                             {fmt.date(txn.date)}
                           </td>

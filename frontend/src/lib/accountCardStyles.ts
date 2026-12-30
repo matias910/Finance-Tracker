@@ -111,7 +111,7 @@ export function countAccountsByFilter(
 }
 
 const WALLET_BASE_CLASS =
-  "text-white ring-1 ring-black/12 shadow-[0_12px_28px_-12px_rgba(15,23,20,0.34)] dark:ring-white/10 dark:shadow-[0_10px_28px_-10px_rgba(0,0,0,0.72)]";
+  "wallet-card-elevation text-white ring-1 ring-black/12 dark:ring-white/10";
 
 const WALLET_BADGE_CLASS = "bg-white/12 text-white/90 ring-1 ring-white/12";
 const WALLET_USD_BADGE_CLASS = "bg-sky-300/18 text-sky-100 ring-1 ring-sky-200/25";
