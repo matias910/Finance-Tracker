@@ -123,16 +123,16 @@ export function TransactionFormModal({
       aria-modal="true"
       aria-labelledby="txn-modal-title"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-700/80 bg-[#111619] p-5 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h2 id="txn-modal-title" className="text-base font-semibold text-slate-100">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
+        <div className="flex items-center justify-between border-b border-hairline pb-3">
+          <h2 id="txn-modal-title" className="text-base font-semibold text-ink">
             {editing ? "Edit Transaction" : "New Transaction"}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close transaction modal"
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -141,7 +141,7 @@ export function TransactionFormModal({
         <form onSubmit={handleSubmit} className="mt-4 space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="txn-date">
+              <label className="mb-1 block text-muted" htmlFor="txn-date">
                 Date
               </label>
               <input
@@ -150,19 +150,19 @@ export function TransactionFormModal({
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="txn-type">
+              <label className="mb-1 block text-muted" htmlFor="txn-type">
                 Type
               </label>
               <select
                 id="txn-type"
                 value={txnType}
                 onChange={(e) => setTxnType(e.target.value as TransactionType)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               >
                 {TXN_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -176,14 +176,14 @@ export function TransactionFormModal({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {needsFrom && (
               <div>
-                <label className="mb-1 block text-slate-400" htmlFor="txn-from">
+                <label className="mb-1 block text-muted" htmlFor="txn-from">
                   From Account
                 </label>
                 <select
                   id="txn-from"
                   value={fromAccountId}
                   onChange={(e) => handleAccountSelect("from", e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
                 >
                   <option value="">Select account...</option>
                   {accounts.map((acc) => (
@@ -197,14 +197,14 @@ export function TransactionFormModal({
 
             {needsTo && (
               <div>
-                <label className="mb-1 block text-slate-400" htmlFor="txn-to">
+                <label className="mb-1 block text-muted" htmlFor="txn-to">
                   To Account
                 </label>
                 <select
                   id="txn-to"
                   value={toAccountId}
                   onChange={(e) => handleAccountSelect("to", e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
                 >
                   <option value="">Select account...</option>
                   {accounts.map((acc) => (
@@ -219,7 +219,7 @@ export function TransactionFormModal({
 
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
-              <label className="mb-1 block text-slate-400" htmlFor="txn-amount">
+              <label className="mb-1 block text-muted" htmlFor="txn-amount">
                 Amount
               </label>
               <input
@@ -230,12 +230,12 @@ export function TransactionFormModal({
                 placeholder="0.00"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="txn-currency">
+              <label className="mb-1 block text-muted" htmlFor="txn-currency">
                 Currency
               </label>
               <select
@@ -248,7 +248,7 @@ export function TransactionFormModal({
                     setFxRate(liveFxRate);
                   }
                 }}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               >
                 <option value="COP">COP</option>
                 <option value="USD">USD</option>
@@ -258,7 +258,7 @@ export function TransactionFormModal({
 
           {currency === "USD" && (
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="txn-fx-rate">
+              <label className="mb-1 block text-muted" htmlFor="txn-fx-rate">
                 Locked Transaction FX Rate (COP per 1 USD)
               </label>
               <input
@@ -268,14 +268,14 @@ export function TransactionFormModal({
                 placeholder={liveFxRate ? `Auto-lock live rate (${liveFxRate})` : "e.g. 3450.00"}
                 value={fxRate}
                 onChange={(e) => setFxRate(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="txn-category">
+              <label className="mb-1 block text-muted" htmlFor="txn-category">
                 Category
               </label>
               <input
@@ -291,7 +291,7 @@ export function TransactionFormModal({
                       ? "e.g. Salary"
                       : "Optional"
                 }
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               />
               <datalist id="txn-category-suggestions">
                 {suggestedCategories.map((c) => (
@@ -301,14 +301,14 @@ export function TransactionFormModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="txn-goal">
+              <label className="mb-1 block text-muted" htmlFor="txn-goal">
                 Goal (optional)
               </label>
               <select
                 id="txn-goal"
                 value={goalId}
                 onChange={(e) => setGoalId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               >
                 <option value="">None</option>
                 {goals.map((g) => (
@@ -321,7 +321,7 @@ export function TransactionFormModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-slate-400" htmlFor="txn-desc">
+            <label className="mb-1 block text-muted" htmlFor="txn-desc">
               Description
             </label>
             <input
@@ -330,13 +330,13 @@ export function TransactionFormModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Optional note"
-              className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+              className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
             />
           </div>
 
           {txnType === "Transfer" && (
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="txn-transfer-id">
+              <label className="mb-1 block text-muted" htmlFor="txn-transfer-id">
                 Transfer ID (optional, for FX pairs)
               </label>
               <input
@@ -345,7 +345,7 @@ export function TransactionFormModal({
                 value={transferId}
                 onChange={(e) => setTransferId(e.target.value)}
                 placeholder="e.g. FX-003"
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               />
             </div>
           )}
@@ -353,7 +353,7 @@ export function TransactionFormModal({
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
+              className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
             >
               {error}
             </div>
@@ -363,14 +363,14 @@ export function TransactionFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+              className="rounded-lg border border-hairline-strong px-4 py-2 text-xs font-medium text-muted hover:bg-surface-hover hover:text-ink"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
             >
               {isSubmitting ? "Saving..." : editing ? "Save Changes" : "Create Transaction"}
             </button>

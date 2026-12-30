@@ -1,4 +1,6 @@
-import { clampPctForCss, formatCop, formatPct } from "../../lib/money";
+import { useFormatters } from "../../lib/appSettings";
+import { useT } from "../../lib/i18n";
+import { clampPctForCss } from "../../lib/money";
 import type { GoalMetrics } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
 
@@ -7,53 +9,56 @@ interface ActiveGoalsCardProps {
 }
 
 export function ActiveGoalsCard({ goals }: ActiveGoalsCardProps) {
+  const fmt = useFormatters();
+  const t = useT();
+
   return (
-    <DashboardCard title="Goals">
+    <DashboardCard title={t("dash.goals")}>
       {goals.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-8 text-xs text-slate-500">
-          All goals completed!
+        <div className="flex flex-1 items-center justify-center py-8 text-xs text-subtle">
+          All goals completed.
         </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[11px] xl:text-xs">
             <thead>
-              <tr className="border-b border-slate-800 text-[10px] font-semibold text-slate-400 xl:text-[11px]">
-                <th className="py-1.5 pr-1 text-left">Goal</th>
-                <th className="px-1 py-1.5 text-right">Target</th>
-                <th className="px-1 py-1.5 text-center">Deadline</th>
-                <th className="px-1 py-1.5 text-center">Progress</th>
-                <th className="py-1.5 pl-1 text-right">Remaining</th>
+              <tr className="border-b border-hairline text-[10px] font-medium uppercase tracking-wider text-subtle">
+                <th className="pb-2 pr-1 text-left">Goal</th>
+                <th className="px-1 pb-2 text-right">Target</th>
+                <th className="px-1 pb-2 text-center">Deadline</th>
+                <th className="px-1 pb-2 text-center">Progress</th>
+                <th className="pb-2 pl-1 text-right">Remaining</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/40">
+            <tbody className="divide-y divide-hairline">
               {goals.map((goal) => (
-                <tr key={goal.id} className="text-slate-200 transition hover:bg-slate-800/30">
+                <tr key={goal.id} className="text-ink transition hover:bg-surface-hover/50">
                   <td
-                    className="max-w-[84px] truncate py-1.5 pr-1 font-medium xl:max-w-[110px]"
+                    className="max-w-[90px] truncate py-2 pr-1 font-medium xl:max-w-[115px]"
                     title={goal.name}
                   >
                     {goal.name}
                   </td>
-                  <td className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums">
-                    {formatCop(goal.target_cop)}
+                  <td className="whitespace-nowrap px-1 py-2 text-right tabular-nums">
+                    {fmt.cop(goal.target_cop)}
                   </td>
-                  <td className="whitespace-nowrap px-1 py-1.5 text-center text-[10px] text-slate-400 tabular-nums">
-                    {goal.deadline.replace(/-/g, "/")}
+                  <td className="whitespace-nowrap px-1 py-2 text-center text-[10px] text-muted tabular-nums">
+                    {fmt.date(goal.deadline)}
                   </td>
-                  <td className="px-1 py-1.5">
+                  <td className="px-1 py-2">
                     <div
-                      className="mx-auto h-2.5 w-11 overflow-hidden rounded-sm bg-slate-200/85 xl:h-3 xl:w-16"
-                      title={`${formatPct(goal.progress_pct, 1)}`}
-                      aria-label={`${goal.name} progress ${formatPct(goal.progress_pct, 1)}`}
+                      className="mx-auto h-1.5 w-12 overflow-hidden rounded-full bg-track xl:w-16"
+                      title={fmt.pct(goal.progress_pct, 1)}
+                      aria-label={`${goal.name} progress ${fmt.pct(goal.progress_pct, 1)}`}
                     >
                       <div
-                        className="h-full bg-emerald-400 transition-all"
+                        className="h-full rounded-full bg-accent transition-all"
                         style={{ width: clampPctForCss(goal.progress_pct) }}
                       />
                     </div>
                   </td>
-                  <td className="whitespace-nowrap py-1.5 pl-1 text-right tabular-nums">
-                    {formatCop(goal.remaining_cop)}
+                  <td className="whitespace-nowrap py-2 pl-1 text-right text-muted tabular-nums">
+                    {fmt.cop(goal.remaining_cop)}
                   </td>
                 </tr>
               ))}

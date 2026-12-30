@@ -4,7 +4,8 @@ import json
 from datetime import date
 from decimal import Decimal
 
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction as db_transaction
 from django.db.models import ProtectedError, Q
@@ -16,6 +17,7 @@ from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -25,6 +27,7 @@ from finance.api.serializers import (
     AccountSerializer,
     AccountWriteSerializer,
     CategoryBreakdownRowSerializer,
+    ChangePasswordSerializer,
     FinanceSettingsSerializer,
     FxOverrideInputSerializer,
     FxRateSnapshotSerializer,
@@ -58,8 +61,13 @@ from finance.services.goals import compute_goal_metrics
 from finance.services.integrity import run_integrity_checks
 from finance.services.ledger import compute_account_balances
 from finance.services.money import ZERO
-from finance.services.sheets_webhook import notify_sheets_new_transactions
+from finance.services.sheets_webhook import (
+    is_sheets_webhook_configured,
+    notify_sheets_new_transactions,
+    send_sheets_test_ping,
+)
 from finance.services.sync import get_sync_version
+from finance.services.ui_import import UiImportError, import_uploaded_file
 
 
 def _parse_iso_date(raw: str | None, field_name: str) -> date | None:
@@ -144,6 +152,37 @@ class MeView(APIView):
                 }
             ).data
         )
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        current_password = serializer.validated_data["current_password"]
+        new_password = serializer.validated_data["new_password"]
+
+        if not user.check_password(current_password):
+            return Response(
+                {"current_password": ["Current password is incorrect."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            return Response(
+                {"new_password": list(exc.messages)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        update_session_auth_hash(request, user)
+        return Response({"detail": "Password updated successfully."})
 
 
 # ---------------------------------------------------------------------------
@@ -710,3 +749,71 @@ class SyncVersionView(APIView):
         response = Response({"version": get_sync_version()})
         response["Cache-Control"] = "no-store"
         return response
+
+
+class DataImportView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request: Request) -> Response:
+        uploaded = request.FILES.get("file")
+        if uploaded is None:
+            return Response(
+                {"detail": "Please attach a .json or .zip file."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_dry_run = request.query_params.get("dry_run")
+        if raw_dry_run is None:
+            raw_dry_run = request.data.get("dry_run", "true")
+        dry_run = str(raw_dry_run).strip().lower() not in ("false", "0", "no")
+
+        try:
+            result = import_uploaded_file(
+                filename=uploaded.name,
+                raw_bytes=uploaded.read(),
+                dry_run=dry_run,
+            )
+        except UiImportError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        rep = result.report
+        return Response(
+            {
+                "dry_run": rep.dry_run,
+                "detected_format": result.detected_format,
+                "batch_id": rep.batch_id,
+                "rows_read": rep.rows_read,
+                "rows_accepted": rep.rows_accepted,
+                "rows_rejected": rep.rows_rejected,
+                "rows_skipped": rep.rows_skipped,
+                "warning_count": rep.warning_count,
+                "truncated_logs": result.truncated_logs,
+                "issues": [
+                    {
+                        "source_file": entry.source_file,
+                        "row_number": entry.row_number,
+                        "status": entry.status,
+                        "message": entry.message,
+                    }
+                    for entry in result.warnings_and_errors
+                ],
+            }
+        )
+
+
+class SheetsStatusView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        return Response({"configured": is_sheets_webhook_configured()})
+
+
+class SheetsTestPingView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        result = send_sheets_test_ping()
+        if not result["configured"]:
+            return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        return Response(result)

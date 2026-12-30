@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Lock, ShieldCheck } from "lucide-react";
+import { Lock } from "lucide-react";
 
 import { ApiError } from "../../lib/api";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
@@ -35,23 +35,21 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#080b0e] px-4 py-12">
-      <div className="w-full max-w-sm rounded-xl border border-emerald-900/40 bg-[#111619] p-7 shadow-2xl">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
-            <ShieldCheck className="h-6 w-6" />
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-12">
+      <div className="w-full max-w-sm rounded-2xl border border-hairline bg-surface p-8 shadow-2xl">
+        <div className="mb-7 flex flex-col items-center text-center">
+          <div className="mb-3.5 flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-accent">
+            <span className="h-2.5 w-2.5 rounded-full bg-accent" />
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-100">Finance Tracker</h1>
-          <p className="mt-1 text-xs text-slate-400">
-            Personal accounting ledger · Sign in to continue
-          </p>
+          <h1 className="text-lg font-semibold tracking-tight text-ink">Finance Tracker</h1>
+          <p className="mt-1 text-xs text-muted">Sign in to continue</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div>
             <label
               htmlFor="username"
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-400"
+              className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.12em] text-muted"
             >
               Username
             </label>
@@ -63,7 +61,7 @@ export function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               disabled={loginMutation.isPending}
-              className="w-full rounded-lg border border-slate-700/80 bg-[#0b0f12] px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+              className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3.5 py-2.5 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
               placeholder="owner"
             />
           </div>
@@ -71,7 +69,7 @@ export function LoginPage() {
           <div>
             <label
               htmlFor="password"
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-400"
+              className="mb-1.5 block text-[11px] font-medium uppercase tracking-[0.12em] text-muted"
             >
               Password
             </label>
@@ -83,7 +81,7 @@ export function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={loginMutation.isPending}
-              className="w-full rounded-lg border border-slate-700/80 bg-[#0b0f12] px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+              className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3.5 py-2.5 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
               placeholder="••••••••••••"
             />
           </div>
@@ -91,7 +89,7 @@ export function LoginPage() {
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
+              className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
             >
               {errorMessage}
             </div>
@@ -100,7 +98,7 @@ export function LoginPage() {
           {!isOnline && (
             <div
               role="status"
-              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+              className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning"
             >
               You are offline. Sign-in requires an internet connection.
             </div>
@@ -109,7 +107,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={loginMutation.isPending || !isOnline}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Lock className="h-4 w-4" />
             {loginMutation.isPending ? "Signing in..." : "Sign in"}

@@ -12,6 +12,7 @@ export const queryKeys = {
   categories: ["transactions", "categories"] as const,
   goals: ["goals"] as const,
   settings: ["settings"] as const,
+  sheetsStatus: ["integrations", "sheets-status"] as const,
 };
 
 export function invalidateFinanceData(queryClient: QueryClient): Promise<void[]> {

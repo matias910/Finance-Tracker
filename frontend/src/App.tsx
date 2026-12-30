@@ -21,10 +21,16 @@ const AccountsPage = lazy(() =>
 const GoalsPage = lazy(() =>
   import("./features/goals/GoalsPage").then((m) => ({ default: m.GoalsPage })),
 );
+const ProfilePage = lazy(() =>
+  import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })),
+);
+const SettingsPage = lazy(() =>
+  import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-[40vh] items-center justify-center text-xs text-slate-400">
+    <div className="flex min-h-[40vh] items-center justify-center text-xs text-muted">
       Loading view...
     </div>
   );
@@ -35,7 +41,7 @@ function ProtectedRoutes() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#080b0e] text-sm text-slate-400">
+      <div className="flex min-h-screen items-center justify-center bg-canvas text-sm text-muted">
         Loading session...
       </div>
     );
@@ -58,6 +64,8 @@ export function App() {
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

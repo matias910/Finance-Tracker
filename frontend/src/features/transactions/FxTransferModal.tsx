@@ -75,16 +75,16 @@ export function FxTransferModal({
       aria-modal="true"
       aria-labelledby="fx-transfer-title"
     >
-      <div className="w-full max-w-lg rounded-xl border border-slate-700/80 bg-[#111619] p-5 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h2 id="fx-transfer-title" className="text-base font-semibold text-slate-100">
+      <div className="w-full max-w-lg rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
+        <div className="flex items-center justify-between border-b border-hairline pb-3">
+          <h2 id="fx-transfer-title" className="text-base font-semibold text-ink">
             Linked FX Conversion (COP ↔ USD)
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close FX transfer modal"
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -93,7 +93,7 @@ export function FxTransferModal({
         <form onSubmit={handleSubmit} className="mt-4 space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="fx-date">
+              <label className="mb-1 block text-muted" htmlFor="fx-date">
                 Date
               </label>
               <input
@@ -102,12 +102,12 @@ export function FxTransferModal({
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="fx-rate">
+              <label className="mb-1 block text-muted" htmlFor="fx-rate">
                 Locked FX Rate (COP / USD)
               </label>
               <input
@@ -117,14 +117,14 @@ export function FxTransferModal({
                 required
                 value={fxRate}
                 onChange={(e) => setFxRate(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="fx-from-acc">
+              <label className="mb-1 block text-muted" htmlFor="fx-from-acc">
                 From Account
               </label>
               <select
@@ -132,7 +132,7 @@ export function FxTransferModal({
                 required
                 value={fromAccountId}
                 onChange={(e) => setFromAccountId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               >
                 <option value="">Select...</option>
                 {accounts.map((a) => (
@@ -144,7 +144,7 @@ export function FxTransferModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="fx-to-acc">
+              <label className="mb-1 block text-muted" htmlFor="fx-to-acc">
                 To Account
               </label>
               <select
@@ -152,7 +152,7 @@ export function FxTransferModal({
                 required
                 value={toAccountId}
                 onChange={(e) => setToAccountId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               >
                 <option value="">Select...</option>
                 {accounts.map((a) => (
@@ -166,7 +166,7 @@ export function FxTransferModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="fx-from-amt">
+              <label className="mb-1 block text-muted" htmlFor="fx-from-amt">
                 Outgoing Amount
               </label>
               <input
@@ -176,12 +176,12 @@ export function FxTransferModal({
                 required
                 value={fromAmount}
                 onChange={(e) => setFromAmount(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="fx-to-amt">
+              <label className="mb-1 block text-muted" htmlFor="fx-to-amt">
                 Incoming Amount
               </label>
               <input
@@ -191,21 +191,21 @@ export function FxTransferModal({
                 required
                 value={toAmount}
                 onChange={(e) => setToAmount(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="fx-goal">
+              <label className="mb-1 block text-muted" htmlFor="fx-goal">
                 Goal (optional)
               </label>
               <select
                 id="fx-goal"
                 value={goalId}
                 onChange={(e) => setGoalId(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               >
                 <option value="">None</option>
                 {goals.map((g) => (
@@ -217,7 +217,7 @@ export function FxTransferModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-slate-400" htmlFor="fx-desc">
+              <label className="mb-1 block text-muted" htmlFor="fx-desc">
                 Description
               </label>
               <input
@@ -225,7 +225,7 @@ export function FxTransferModal({
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
               />
             </div>
           </div>
@@ -233,7 +233,7 @@ export function FxTransferModal({
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
+              className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
             >
               {error}
             </div>
@@ -243,14 +243,14 @@ export function FxTransferModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+              className="rounded-lg border border-hairline-strong px-4 py-2 text-xs font-medium text-muted hover:bg-surface-hover hover:text-ink"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
             >
               {isSubmitting ? "Creating..." : "Create Linked Pair"}
             </button>

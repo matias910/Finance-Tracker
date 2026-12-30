@@ -1,0 +1,264 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AppShell } from "../../components/layout/AppShell";
+import { AppSettingsProvider } from "../../lib/appSettings";
+import { AccountsPage } from "../accounts/AccountsPage";
+import { ProfilePage } from "../profile/ProfilePage";
+import { SettingsPage } from "../settings/SettingsPage";
+
+function renderApp(initialPath: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <AppSettingsProvider>
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route path="/accounts" element={<AccountsPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </AppSettingsProvider>,
+  );
+}
+
+function mockStandardApis(extraHandler?: (url: string, init?: RequestInit) => Response | null) {
+  document.cookie = "csrftoken=test-csrf-token";
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (extraHandler) {
+      const custom = extraHandler(url, init);
+      if (custom) return custom;
+    }
+    if (url.includes("/api/auth/me/")) {
+      return new Response(
+        JSON.stringify({ authenticated: true, username: "matias", email: "m@example.com" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.includes("/api/accounts/")) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: 1,
+            name: "Nu Main",
+            account_type: "Bank",
+            currency: "COP",
+            opening_balance: "1000000.00",
+            current_balance: "2500000.00",
+            is_available: true,
+            include_in_net_worth: true,
+            is_active: true,
+            display_order: 1,
+          },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.includes("/api/goals/")) {
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.includes("/api/transactions/categories/")) {
+      return new Response(JSON.stringify({ expense: [], income: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.includes("/api/settings/")) {
+      return new Response(
+        JSON.stringify({
+          net_worth_floor_cop: "10000000.00",
+          updated_at: "2026-12-30T00:00:00Z",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.includes("/api/fx/current/")) {
+      return new Response(
+        JSON.stringify({
+          pair: "USD/COP",
+          rate: "3500.000000",
+          observed_at: "2026-12-30T00:00:00Z",
+          source: "open_er_api",
+          is_manual_override: false,
+          is_stale: false,
+          ttl_seconds: 14400,
+          last_error: null,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.includes("/api/health/")) {
+      return new Response(
+        JSON.stringify({
+          status: "OK",
+          checks: [{ code: "c1", label: "Check 1", passed: true, issue_count: 0, details: [] }],
+          expense_category_reconciliation_ok: true,
+          income_category_reconciliation_ok: true,
+          missing_fx_usd_count: 0,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.includes("/api/integrations/sheets-status/")) {
+      return new Response(JSON.stringify({ configured: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(null, { status: 404 });
+  });
+}
+
+describe("Milestone 6 — Navigation, Settings & Profile", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.classList.add("dark");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("persists theme, language (EN/ES), number/date format, and discreet mode in localStorage", async () => {
+    mockStandardApis((url, init) => {
+      if (url.includes("/api/integrations/sheets-test/") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            configured: true,
+            ok: true,
+            status_code: 200,
+            detail: "Google Sheets webhook responded OK.",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return null;
+    });
+
+    renderApp("/settings");
+    const user = userEvent.setup();
+
+    // Switch theme to Light -> removes .dark class & persists
+    await user.click(await screen.findByRole("button", { name: "Light" }));
+    expect(window.localStorage.getItem("ft:theme")).toBe("light");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+
+    // Switch number & date format -> updates preview & persists
+    await user.click(screen.getByRole("button", { name: "1.000.000" }));
+    await user.click(screen.getByRole("button", { name: "DD/MM/YYYY" }));
+    expect(window.localStorage.getItem("ft:number_format")).toBe("dot");
+    expect(window.localStorage.getItem("ft:date_format")).toBe("DD/MM/YYYY");
+    expect(screen.getByText(/\$12\.500\.000 · \$1\.234,50 · 30\/12\/2026/)).toBeInTheDocument();
+
+    // Test Google Sheets ping
+    await user.click(screen.getByRole("button", { name: /send test ping/i }));
+    expect(await screen.findByText(/webhook responded ok/i)).toBeInTheDocument();
+
+    // Switch language to Español -> updates page heading & nav labels
+    await user.click(screen.getByRole("button", { name: "Español" }));
+    expect(window.localStorage.getItem("ft:language")).toBe("es");
+    expect(screen.getByRole("heading", { name: "Ajustes" })).toBeInTheDocument();
+  });
+
+  it("toggles Discreet Mode from top bar and masks monetary amounts on Accounts", async () => {
+    mockStandardApis();
+    renderApp("/accounts");
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("$2,500,000")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /hide monetary amounts/i }));
+    expect(window.localStorage.getItem("ft:discreet")).toBe("true");
+    expect(screen.queryByText("$2,500,000")).not.toBeInTheDocument();
+    expect(screen.getAllByText("••••••").length).toBeGreaterThan(0);
+  });
+
+  it("handles Change Password and 2-step Import (Preview -> Confirm) on Profile", async () => {
+    const fetchSpy = mockStandardApis((url, init) => {
+      if (url.includes("/api/auth/change-password/") && init?.method === "POST") {
+        return new Response(JSON.stringify({ detail: "Password updated successfully." }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("/api/import/?dry_run=true") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            dry_run: true,
+            detected_format: "finance_tracker_json",
+            batch_id: null,
+            rows_read: 5,
+            rows_accepted: 5,
+            rows_rejected: 0,
+            rows_skipped: 0,
+            warning_count: 0,
+            truncated_logs: false,
+            issues: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("/api/import/?dry_run=false") && init?.method === "POST") {
+        return new Response(
+          JSON.stringify({
+            dry_run: false,
+            detected_format: "finance_tracker_json",
+            batch_id: 42,
+            rows_read: 5,
+            rows_accepted: 5,
+            rows_rejected: 0,
+            rows_skipped: 0,
+            warning_count: 0,
+            truncated_logs: false,
+            issues: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return null;
+    });
+
+    renderApp("/profile");
+    const user = userEvent.setup();
+
+    // 1. Change password
+    await user.type(await screen.findByLabelText("Current Password"), "OldStrongPass!1");
+    await user.type(screen.getByLabelText("New Password"), "NewStrongPass!2");
+    await user.type(screen.getByLabelText("Confirm New Password"), "NewStrongPass!2");
+    await user.click(screen.getByRole("button", { name: /update password/i }));
+    expect(await screen.findByText(/password updated successfully/i)).toBeInTheDocument();
+
+    // 2. 2-step Import: select file -> Preview (dry_run=true) -> Confirm Import (dry_run=false)
+    const fileInput = screen.getByLabelText(/choose \.zip or \.json file/i);
+    const file = new File([JSON.stringify({ accounts: [] })], "backup.json", {
+      type: "application/json",
+    });
+    await user.upload(fileInput, file);
+
+    await user.click(screen.getByRole("button", { name: /preview \(dry-run\)/i }));
+    expect(await screen.findByText(/dry-run preview complete/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /confirm import/i }));
+    expect(await screen.findByText(/import committed successfully/i)).toBeInTheDocument();
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/api/import/?dry_run=true"),
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining("/api/import/?dry_run=false"),
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+});

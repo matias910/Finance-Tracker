@@ -5,9 +5,11 @@ from django.urls import path
 from finance.api.views import (
     AccountDetailView,
     AccountListCreateView,
+    ChangePasswordView,
     CsrfBootstrapView,
     DashboardView,
     DataExportView,
+    DataImportView,
     FinanceSettingsView,
     FxCurrentView,
     FxOverrideView,
@@ -19,6 +21,8 @@ from finance.api.views import (
     LoginView,
     LogoutView,
     MeView,
+    SheetsStatusView,
+    SheetsTestPingView,
     SyncVersionView,
     TransactionCategoriesView,
     TransactionDetailView,
@@ -31,6 +35,7 @@ urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="api-auth-login"),
     path("auth/logout/", LogoutView.as_view(), name="api-auth-logout"),
     path("auth/me/", MeView.as_view(), name="api-auth-me"),
+    path("auth/change-password/", ChangePasswordView.as_view(), name="api-auth-change-password"),
     # FX
     path("fx/current/", FxCurrentView.as_view(), name="api-fx-current"),
     path("fx/refresh/", FxRefreshView.as_view(), name="api-fx-refresh"),
@@ -63,5 +68,8 @@ urlpatterns = [
     path("health/", HealthView.as_view(), name="api-health"),
     path("settings/", FinanceSettingsView.as_view(), name="api-settings"),
     path("export/", DataExportView.as_view(), name="api-export"),
+    path("import/", DataImportView.as_view(), name="api-import"),
+    path("integrations/sheets-status/", SheetsStatusView.as_view(), name="api-sheets-status"),
+    path("integrations/sheets-test/", SheetsTestPingView.as_view(), name="api-sheets-test"),
     path("sync-version/", SyncVersionView.as_view(), name="api-sync-version"),
 ]

@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { RefreshCw, RotateCcw, X } from "lucide-react";
 
-import { formatFxRate } from "../../lib/money";
+import { useFormatters } from "../../lib/appSettings";
 import type { FxRateSnapshot } from "../../lib/types";
 
 interface FxPopoverProps {
@@ -25,6 +25,7 @@ export function FxPopover({
   isBusy,
   isOffline = false,
 }: FxPopoverProps) {
+  const fmt = useFormatters();
   const [rateInput, setRateInput] = useState(fx.rate);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,53 +54,53 @@ export function FxPopover({
       aria-modal="true"
       aria-label="USD/COP FX Rate Controls"
     >
-      <div className="w-full max-w-sm rounded-xl border border-slate-700/80 bg-[#111619] p-5 shadow-2xl">
+      <div className="w-full max-w-sm rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-100">USD/COP Valuation Rate</h3>
+          <h3 className="text-sm font-semibold text-ink">USD/COP Valuation Rate</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close FX controls"
-            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-3 rounded-lg border border-slate-800 bg-[#0b0f12] p-3 text-xs">
+        <div className="mt-3.5 rounded-lg border border-hairline bg-surface-2 p-3.5 text-xs">
           <div className="flex items-baseline justify-between">
-            <span className="text-slate-400">Active Rate</span>
-            <span className="text-base font-bold text-emerald-300 tabular-nums">
-              {formatFxRate(fx.rate)}
+            <span className="text-muted">Active Rate</span>
+            <span className="text-base font-semibold text-positive tabular-nums">
+              {fmt.fxRate(fx.rate)}
             </span>
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
             <span>Source</span>
-            <span className="font-medium text-slate-200">{fx.source}</span>
+            <span className="font-medium text-ink">{fx.source}</span>
           </div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-1 flex items-center justify-between text-[11px] text-muted">
             <span>Observed</span>
             <span className="tabular-nums">{new Date(fx.observed_at).toLocaleString()}</span>
           </div>
           {fx.is_stale && (
-            <p className="mt-2 rounded bg-amber-500/15 px-2 py-1 text-[11px] text-amber-300">
+            <p className="mt-2.5 rounded-md bg-warning-soft px-2.5 py-1.5 text-[11px] text-warning">
               Rate is stale — live providers were unreachable. Using last stored rate.
             </p>
           )}
         </div>
 
         {isOffline && (
-          <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-200">
+          <p className="mt-3 rounded-lg border border-warning/30 bg-warning-soft px-2.5 py-1.5 text-[11px] text-warning">
             Offline — FX refresh and manual override are disabled in read-only mode.
           </p>
         )}
 
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3.5 flex gap-2">
           <button
             type="button"
             disabled={isBusy || isOffline}
             onClick={() => onRefresh()}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-xs font-medium text-ink transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh Live
@@ -109,7 +110,7 @@ export function FxPopover({
               type="button"
               disabled={isBusy || isOffline}
               onClick={() => onClearOverride()}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs font-medium text-warning transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Clear Override
@@ -117,8 +118,8 @@ export function FxPopover({
           )}
         </div>
 
-        <form onSubmit={handleOverride} className="mt-4 space-y-2 border-t border-slate-800 pt-3">
-          <label htmlFor="manual-fx-input" className="block text-[11px] font-medium text-slate-400">
+        <form onSubmit={handleOverride} className="mt-4 space-y-2 border-t border-hairline pt-3.5">
+          <label htmlFor="manual-fx-input" className="block text-[11px] font-medium text-muted">
             Manual Valuation Override (COP per 1 USD)
           </label>
           <div className="flex gap-2">
@@ -128,17 +129,17 @@ export function FxPopover({
               disabled={isOffline}
               value={rateInput}
               onChange={(e) => setRateInput(e.target.value)}
-              className="flex-1 rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-1.5 text-xs text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex-1 rounded-lg border border-hairline-strong bg-surface-2 px-3 py-1.5 text-xs text-ink tabular-nums focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={isBusy || isOffline}
-              className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               Apply
             </button>
           </div>
-          {error && <p className="text-[11px] text-rose-400">{error}</p>}
+          {error && <p className="text-[11px] text-expense">{error}</p>}
         </form>
       </div>
     </div>

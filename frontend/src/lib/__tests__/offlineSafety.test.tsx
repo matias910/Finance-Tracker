@@ -119,8 +119,6 @@ describe("Offline read-only safety (ADR-001 #10)", () => {
 
     expect(await screen.findByText(/offline — read-only mode/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /quick log transaction/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /export data/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /logout/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /new transaction/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /fx transfer/i })).toBeDisabled();
 
@@ -131,7 +129,6 @@ describe("Offline read-only safety (ADR-001 #10)", () => {
     });
     expect(screen.queryByText(/offline — read-only mode/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /quick log transaction/i })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /export data/i })).toBeEnabled();
     expect(screen.getByRole("button", { name: /new transaction/i })).toBeEnabled();
   });
 });

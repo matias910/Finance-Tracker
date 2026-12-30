@@ -1,103 +1,84 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   ArrowLeftRight,
-  Download,
-  FileArchive,
-  FileJson,
+  Eye,
+  EyeOff,
   LayoutDashboard,
-  LogOut,
+  Menu,
   Plus,
+  Settings,
   Target,
+  User,
   Wallet,
   WifiOff,
+  X,
 } from "lucide-react";
 
 import { useAuth } from "../../features/auth/useAuth";
 import { QuickLogDrawer } from "../../features/transactions/QuickLogDrawer";
 import { api } from "../../lib/api";
+import { useAppSettings } from "../../lib/appSettings";
+import { useT, type TranslationKey } from "../../lib/i18n";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { FxTransferPayload, TransactionWritePayload } from "../../lib/types";
 import { useLiveSync } from "../../lib/useLiveSync";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
 
-const NAV_ITEMS = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/transactions", label: "Transactions", icon: ArrowLeftRight, end: false },
-  { to: "/accounts", label: "Accounts", icon: Wallet, end: false },
-  { to: "/goals", label: "Goals", icon: Target, end: false },
+const PRIMARY_NAV: {
+  to: string;
+  key: TranslationKey;
+  icon: typeof LayoutDashboard;
+  end: boolean;
+}[] = [
+  { to: "/", key: "nav.dashboard", icon: LayoutDashboard, end: true },
+  { to: "/transactions", key: "nav.transactions", icon: ArrowLeftRight, end: false },
+  { to: "/accounts", key: "nav.accounts", icon: Wallet, end: false },
+  { to: "/goals", key: "nav.goals", icon: Target, end: false },
 ];
 
+const SECONDARY_NAV: { to: string; key: TranslationKey; icon: typeof Settings; end: boolean }[] = [
+  { to: "/settings", key: "nav.settings", icon: Settings, end: false },
+  { to: "/profile", key: "nav.profile", icon: User, end: false },
+];
+
+function getPageTitleKey(pathname: string): TranslationKey | null {
+  if (pathname === "/") return "nav.dashboard";
+  if (pathname.startsWith("/transactions")) return "nav.transactions";
+  if (pathname.startsWith("/accounts")) return "nav.accounts";
+  if (pathname.startsWith("/goals")) return "nav.goals";
+  if (pathname.startsWith("/settings")) return "nav.settings";
+  if (pathname.startsWith("/profile")) return "nav.profile";
+  return null;
+}
+
 export function AppShell() {
-  const { user, logoutMutation } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
   const isOffline = !isOnline;
+  const { discreetMode, toggleDiscreetMode, sidebarCollapsed, toggleSidebarCollapsed } =
+    useAppSettings();
+  const t = useT();
 
   useLiveSync();
 
   const [quickLogOpen, setQuickLogOpen] = useState(false);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [exportingFormat, setExportingFormat] = useState<"json" | "csv" | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
+  // Close mobile drawer on Escape
   useEffect(() => {
-    if (!exportMenuOpen) return;
-    const handlePointerDown = (event: MouseEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
-        setExportMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
+    if (!mobileDrawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setExportMenuOpen(false);
+        setMobileDrawerOpen(false);
       }
     };
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [exportMenuOpen]);
-
-  const handleExport = async (format: "json" | "csv") => {
-    if (isOffline || exportingFormat) return;
-    setExportError(null);
-    setExportingFormat(format);
-    setExportMenuOpen(false);
-    try {
-      const response = await fetch(`/api/export/?format=${format}`, {
-        method: "GET",
-        credentials: "include",
-      });
-      if (!response.ok) {
-        throw new Error(`Export failed (${response.status}).`);
-      }
-      const blob = await response.blob();
-      const disposition = response.headers.get("content-disposition") ?? "";
-      const filenameMatch = disposition.match(/filename="([^"]+)"/i);
-      const fallbackExt = format === "csv" ? "zip" : "json";
-      const filename =
-        filenameMatch?.[1] ??
-        `finance-tracker-export-${new Date().toISOString().slice(0, 10)}.${fallbackExt}`;
-      const objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = objectUrl;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(objectUrl);
-    } catch {
-      setExportError("Could not download export. Please check your connection and try again.");
-    } finally {
-      setExportingFormat(null);
-    }
-  };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileDrawerOpen]);
 
   // Prefetch core reference lists so Quick-Log defaults are instant and
   // last-synced read-only data is primed in the Service Worker cache.
@@ -135,159 +116,216 @@ export function AppShell() {
     onSuccess: () => invalidateFinanceData(queryClient),
   });
 
-  const handleLogout = async () => {
-    await logoutMutation.mutateAsync();
-    navigate("/login", { replace: true });
+  const titleKey = getPageTitleKey(location.pathname);
+  const pageTitle = titleKey ? t(titleKey) : "Finance Tracker";
+  const userInitial = (user?.username?.[0] ?? "U").toUpperCase();
+
+  const handleHamburgerClick = () => {
+    if (typeof window !== "undefined" && window.innerWidth >= 1024) {
+      toggleSidebarCollapsed();
+    } else {
+      setMobileDrawerOpen((prev) => !prev);
+    }
   };
 
-  return (
-    <div className="min-h-screen bg-[#080b0e] text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0d1216]/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-5">
-            <span className="flex shrink-0 items-center gap-2 text-sm font-bold tracking-tight text-emerald-300">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]" />
-              <span className="hidden sm:inline">Finance Tracker</span>
-            </span>
-
-            <nav
-              aria-label="Primary navigation"
-              className="flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1"
+  const renderNavLinks = (collapsed = false, onNavigate?: () => void) => (
+    <div className="flex h-full flex-col justify-between py-4">
+      <div className="space-y-1 px-2.5">
+        {PRIMARY_NAV.map(({ to, key, icon: Icon, end }) => {
+          const label = t(key);
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onNavigate}
+              title={collapsed ? label : undefined}
+              className={({ isActive }) =>
+                `group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                  collapsed ? "justify-center px-0" : ""
+                } ${
+                  isActive
+                    ? "bg-accent-soft text-accent"
+                    : "text-muted hover:bg-surface-hover hover:text-ink"
+                }`
+              }
             >
-              {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    `inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition sm:gap-1.5 sm:px-3 sm:text-sm ${
-                      isActive
-                        ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/35"
-                        : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
-                    }`
-                  }
-                >
-                  <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </nav>
-          </div>
+              <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.75]" />
+              {!collapsed && <span className="truncate">{label}</span>}
+            </NavLink>
+          );
+        })}
+      </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {user?.username && (
-              <span className="hidden text-xs text-slate-400 md:inline">{user.username}</span>
-            )}
-            <div ref={exportMenuRef} className="relative">
+      <div className="space-y-1 border-t border-hairline px-2.5 pt-3">
+        {SECONDARY_NAV.map(({ to, key, icon: Icon, end }) => {
+          const label = t(key);
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onNavigate}
+              title={collapsed ? label : undefined}
+              className={({ isActive }) =>
+                `group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ${
+                  collapsed ? "justify-center px-0" : ""
+                } ${
+                  isActive
+                    ? "bg-accent-soft text-accent"
+                    : "text-muted hover:bg-surface-hover hover:text-ink"
+                }`
+              }
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0 stroke-[1.75]" />
+              {!collapsed && <span className="truncate">{label}</span>}
+            </NavLink>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-canvas text-ink">
+      {/* Desktop Collapsible Sidebar */}
+      <aside
+        aria-label="Sidebar navigation"
+        className={`hidden shrink-0 border-r border-hairline bg-surface transition-[width] duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
+          sidebarCollapsed ? "lg:w-[68px]" : "lg:w-[228px]"
+        }`}
+      >
+        <div
+          className={`flex h-14 items-center border-b border-hairline ${
+            sidebarCollapsed ? "justify-center px-2" : "gap-2.5 px-5"
+          }`}
+        >
+          <span className="h-2 w-2 shrink-0 rounded-full bg-accent" />
+          {!sidebarCollapsed && (
+            <span className="truncate text-sm font-semibold tracking-tight text-ink">
+              Finance Tracker
+            </span>
+          )}
+        </div>
+        <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto">
+          {renderNavLinks(sidebarCollapsed)}
+        </nav>
+      </aside>
+
+      {/* Mobile / Tablet Slide-out Navigation Drawer */}
+      {mobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
+          <div
+            className="fixed inset-0 bg-black/55 backdrop-blur-[2px] transition-opacity"
+            onClick={() => setMobileDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 flex h-full w-64 max-w-[80vw] flex-col border-r border-hairline bg-surface shadow-2xl">
+            <div className="flex h-14 items-center justify-between border-b border-hairline px-5">
+              <span className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-ink">
+                <span className="h-2 w-2 rounded-full bg-accent" />
+                Finance Tracker
+              </span>
               <button
                 type="button"
-                onClick={() => setExportMenuOpen((prev) => !prev)}
-                disabled={isOffline || exportingFormat !== null}
-                aria-label="Export data"
-                aria-haspopup="menu"
-                aria-expanded={exportMenuOpen}
-                title={isOffline ? "Export requires a network connection" : "Export data"}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:px-2.5"
+                onClick={() => setMobileDrawerOpen(false)}
+                aria-label="Close navigation menu"
+                className="rounded-lg p-1.5 text-muted transition hover:bg-surface-hover hover:text-ink"
               >
-                <Download className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">
-                  {exportingFormat ? "Exporting..." : "Export"}
-                </span>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto">
+              {renderNavLinks(false, () => setMobileDrawerOpen(false))}
+            </nav>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Minimal, Airy Top Bar */}
+        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/90 backdrop-blur-md">
+          <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={handleHamburgerClick}
+                aria-label={t("nav.toggleMenu")}
+                aria-expanded={mobileDrawerOpen || !sidebarCollapsed}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-surface-hover hover:text-ink"
+              >
+                <Menu className="h-5 w-5 stroke-[1.75]" />
+              </button>
+              <h1 className="truncate text-[15px] font-semibold tracking-tight text-ink sm:text-base">
+                {pageTitle}
+              </h1>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleDiscreetMode}
+                aria-label={discreetMode ? t("nav.discreetShow") : t("nav.discreetHide")}
+                aria-pressed={discreetMode}
+                title={discreetMode ? t("nav.discreetShow") : t("nav.discreetHide")}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg transition ${
+                  discreetMode
+                    ? "bg-accent-soft text-accent"
+                    : "text-muted hover:bg-surface-hover hover:text-ink"
+                }`}
+              >
+                {discreetMode ? (
+                  <EyeOff className="h-[18px] w-[18px] stroke-[1.75]" />
+                ) : (
+                  <Eye className="h-[18px] w-[18px] stroke-[1.75]" />
+                )}
               </button>
 
-              {exportMenuOpen && !isOffline && (
-                <div
-                  role="menu"
-                  aria-label="Export options"
-                  className="absolute right-0 mt-1.5 w-44 rounded-xl border border-slate-700/90 bg-[#0d1216] p-1 shadow-xl"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExport("json")}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-emerald-300"
-                  >
-                    <FileJson className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>Export JSON</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => void handleExport("csv")}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-200 transition hover:bg-slate-800/80 hover:text-emerald-300"
-                  >
-                    <FileArchive className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>Export CSV (.zip)</span>
-                  </button>
-                </div>
-              )}
+              <Link
+                to="/profile"
+                aria-label={t("nav.profile")}
+                title={user?.username ? `${t("nav.profile")} (${user.username})` : t("nav.profile")}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-hairline-strong bg-surface text-xs font-semibold text-ink transition hover:border-accent/50 hover:text-accent"
+              >
+                {userInitial}
+              </Link>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={logoutMutation.isPending || isOffline}
-              title={isOffline ? "Sign out requires a network connection" : "Sign out"}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:px-2.5"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Strict Read-Only Offline Banner (ADR-001 #10) */}
-      {isOffline && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="border-b border-amber-500/35 bg-amber-500/15 px-3 py-2 text-xs text-amber-200 sm:px-5"
-        >
-          <div className="mx-auto flex max-w-[1600px] items-center gap-2">
-            <WifiOff className="h-4 w-4 shrink-0 text-amber-300" />
-            <span>
-              <strong className="font-semibold text-amber-100">Offline — Read-only mode.</strong>{" "}
-              Showing last-synced data. Adding or editing transactions requires a network
-              connection.
-            </span>
+        {/* Strict Read-Only Offline Banner (ADR-001 #10) */}
+        {isOffline && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="border-b border-warning/25 bg-warning-soft px-4 py-2 text-xs text-warning sm:px-6"
+          >
+            <div className="mx-auto flex max-w-[1600px] items-center gap-2">
+              <WifiOff className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                <strong className="font-semibold">{t("nav.offlineTitle")}</strong>{" "}
+                {t("nav.offlineDetail")}
+              </span>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {exportError && (
-        <div
-          role="alert"
-          className="border-b border-rose-500/35 bg-rose-500/15 px-3 py-2 text-xs text-rose-200 sm:px-5"
-        >
-          <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2">
-            <span>{exportError}</span>
-            <button
-              type="button"
-              onClick={() => setExportError(null)}
-              className="rounded px-2 py-0.5 text-[11px] font-medium text-rose-100 hover:bg-rose-500/25"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 sm:pb-24">
+          <Outlet />
+        </main>
+      </div>
 
-      <main className="mx-auto max-w-[1600px] px-3 py-3 pb-24 sm:px-5 sm:py-4 sm:pb-24">
-        <Outlet />
-      </main>
-
-      {/* Persistent "+" Quick-Log FAB */}
+      {/* Refined "+" Quick-Log FAB */}
       <button
         type="button"
         onClick={() => setQuickLogOpen(true)}
         disabled={isOffline}
-        aria-label={
-          isOffline ? "Quick log transaction (disabled while offline)" : "Quick log transaction"
-        }
-        title={isOffline ? "Offline — read-only mode" : "Quick log transaction"}
-        className="fixed right-4 bottom-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-[0_8px_24px_rgba(16,185,129,0.4)] transition hover:scale-105 hover:bg-emerald-400 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none disabled:hover:scale-100 sm:right-6 sm:bottom-6"
+        aria-label={isOffline ? t("nav.quickLogOffline") : t("nav.quickLog")}
+        title={isOffline ? t("nav.offlineTitle") : t("nav.quickLog")}
+        className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_rgba(7,137,93,0.32)] transition hover:scale-[1.03] hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7"
       >
-        <Plus className="h-7 w-7 stroke-[2.5]" />
+        <Plus className="h-6 w-6 stroke-[2.25]" />
       </button>
 
       {/* Unified Quick-Log Bottom Sheet / Drawer */}

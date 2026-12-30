@@ -320,29 +320,27 @@ export function QuickLogDrawer({
         className="fixed inset-0 -z-10 cursor-default"
       />
 
-      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-700/80 bg-[#111619] shadow-2xl sm:max-w-lg sm:rounded-xl">
+      <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-hairline-strong bg-surface shadow-2xl sm:max-w-lg sm:rounded-xl">
         {/* Drag handle indicator (mobile) */}
         <div className="flex justify-center pt-2 sm:hidden">
-          <span className="h-1 w-10 rounded-full bg-slate-700" />
+          <span className="h-1 w-10 rounded-full bg-hairline-strong" />
         </div>
 
         {/* Sticky Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
           <div>
-            <h2 id="quick-log-title" className="text-base font-semibold text-slate-100">
+            <h2 id="quick-log-title" className="text-base font-semibold text-ink">
               Quick Log
             </h2>
-            <p className="text-[11px] text-slate-400">
-              {isFxMode
-                ? "Atomic 2-leg COP ↔ USD conversion"
-                : "Fast entry with smart defaults & locked USD FX"}
+            <p className="text-[11px] text-muted">
+              {isFxMode ? "COP ↔ USD conversion" : "New entry"}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close quick log"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-surface-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -352,7 +350,7 @@ export function QuickLogDrawer({
         <div
           role="tablist"
           aria-label="Transaction mode"
-          className="grid grid-cols-3 gap-1.5 border-b border-slate-800/80 bg-[#0d1216] px-4 py-2.5 sm:grid-cols-6"
+          className="grid grid-cols-3 gap-1.5 border-b border-hairline bg-surface-2/60 px-4 py-2.5 sm:grid-cols-6"
         >
           {MODE_OPTIONS.map((opt) => {
             const active = mode === opt.value;
@@ -363,14 +361,14 @@ export function QuickLogDrawer({
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleModeChange(opt.value)}
-                className={`min-h-[36px] rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+                className={`min-h-[36px] rounded-lg px-2 py-1.5 text-xs font-medium transition ${
                   active
                     ? opt.value === "Expense"
-                      ? "bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/45"
+                      ? "bg-expense-soft text-expense ring-1 ring-expense/35"
                       : opt.value === "FxTransfer"
-                        ? "bg-sky-500/20 text-sky-300 ring-1 ring-sky-500/45"
-                        : "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/45"
-                    : "bg-slate-900/70 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                        ? "bg-info-soft text-info ring-1 ring-info/35"
+                        : "bg-accent-soft text-positive ring-1 ring-accent/35"
+                    : "bg-surface text-muted hover:bg-surface-hover hover:text-ink"
                 }`}
               >
                 {opt.label}
@@ -387,12 +385,12 @@ export function QuickLogDrawer({
         >
           {/* Amount Hero (Standard Mode) */}
           {!isFxMode ? (
-            <div className="rounded-xl border border-slate-800 bg-[#0b0f12] p-3">
+            <div className="rounded-xl border border-hairline bg-surface-2 p-3.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="ql-amount" className="text-[11px] font-medium text-slate-400">
+                <label htmlFor="ql-amount" className="text-[11px] font-medium text-muted">
                   Amount
                 </label>
-                <div className="inline-flex rounded-md border border-slate-700/80 bg-[#111619] p-0.5 text-[11px] font-semibold">
+                <div className="inline-flex rounded-md border border-hairline-strong bg-surface p-0.5 text-[11px] font-semibold">
                   {(["COP", "USD"] as Currency[]).map((cur) => (
                     <button
                       key={cur}
@@ -409,9 +407,9 @@ export function QuickLogDrawer({
                       className={`rounded px-2 py-0.5 transition ${
                         currency === cur
                           ? cur === "USD"
-                            ? "bg-blue-500/25 text-blue-200"
-                            : "bg-emerald-500/25 text-emerald-200"
-                          : "text-slate-400 hover:text-slate-200"
+                            ? "bg-info-soft text-info"
+                            : "bg-accent-soft text-positive"
+                          : "text-muted hover:text-ink"
                       }`}
                     >
                       {cur}
@@ -420,7 +418,7 @@ export function QuickLogDrawer({
                 </div>
               </div>
               <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-lg font-bold text-slate-400">
+                <span className="text-lg font-semibold text-muted">
                   {currency === "USD" ? "US$" : "$"}
                 </span>
                 <input
@@ -432,20 +430,20 @@ export function QuickLogDrawer({
                   placeholder="0.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full bg-transparent text-2xl font-bold text-slate-100 placeholder-slate-600 tabular-nums focus:outline-none"
+                  className="w-full bg-transparent text-2xl font-semibold text-ink placeholder:text-subtle tabular-nums focus:outline-none"
                 />
               </div>
             </div>
           ) : (
             /* FX Transfer 2-Leg Amounts */
-            <div className="space-y-3 rounded-xl border border-sky-900/50 bg-[#0b0f12] p-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-300">
+            <div className="space-y-3 rounded-xl border border-info/25 bg-surface-2 p-3.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-info">
                 <ArrowLeftRight className="h-3.5 w-3.5" />
                 <span>Linked 2-Leg Conversion</span>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label htmlFor="ql-fx-from-amt" className="mb-1 block text-[11px] text-slate-400">
+                  <label htmlFor="ql-fx-from-amt" className="mb-1 block text-[11px] text-muted">
                     Outgoing ({selectedFromAcc?.currency ?? "From"})
                   </label>
                   <input
@@ -457,11 +455,11 @@ export function QuickLogDrawer({
                     placeholder="0.00"
                     value={fxFromAmount}
                     onChange={(e) => setFxFromAmount(e.target.value)}
-                    className="min-h-[42px] w-full rounded-lg border border-slate-700 bg-[#111619] px-3 py-2 text-sm font-semibold text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                    className="min-h-[42px] w-full rounded-lg border border-hairline-strong bg-surface px-3 py-2 text-sm font-semibold text-ink tabular-nums focus:border-accent focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label htmlFor="ql-fx-to-amt" className="mb-1 block text-[11px] text-slate-400">
+                  <label htmlFor="ql-fx-to-amt" className="mb-1 block text-[11px] text-muted">
                     Incoming ({selectedToAcc?.currency ?? "To"})
                   </label>
                   <input
@@ -472,7 +470,7 @@ export function QuickLogDrawer({
                     placeholder="0.00"
                     value={fxToAmount}
                     onChange={(e) => setFxToAmount(e.target.value)}
-                    className="min-h-[42px] w-full rounded-lg border border-slate-700 bg-[#111619] px-3 py-2 text-sm font-semibold text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                    className="min-h-[42px] w-full rounded-lg border border-hairline-strong bg-surface px-3 py-2 text-sm font-semibold text-ink tabular-nums focus:border-accent focus:outline-none"
                   />
                 </div>
               </div>
@@ -483,7 +481,7 @@ export function QuickLogDrawer({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {(needsFrom || isFxMode) && (
               <div>
-                <label htmlFor="ql-from-account" className="mb-1 block text-slate-400">
+                <label htmlFor="ql-from-account" className="mb-1 block text-muted">
                   From Account
                 </label>
                 <select
@@ -491,7 +489,7 @@ export function QuickLogDrawer({
                   required
                   value={fromAccountId}
                   onChange={(e) => handleFromSelect(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
                 >
                   <option value="">Select account...</option>
                   {activeAccounts.map((acc) => (
@@ -505,7 +503,7 @@ export function QuickLogDrawer({
 
             {(needsTo || isFxMode) && (
               <div>
-                <label htmlFor="ql-to-account" className="mb-1 block text-slate-400">
+                <label htmlFor="ql-to-account" className="mb-1 block text-muted">
                   To Account
                 </label>
                 <select
@@ -513,7 +511,7 @@ export function QuickLogDrawer({
                   required
                   value={toAccountId}
                   onChange={(e) => handleToSelect(e.target.value)}
-                  className="min-h-[42px] w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="min-h-[42px] w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none"
                 >
                   <option value="">Select account...</option>
                   {activeAccounts.map((acc) => (
@@ -528,16 +526,16 @@ export function QuickLogDrawer({
 
           {/* Locked FX Rate (USD standard or FX Transfer) */}
           {(currency === "USD" || isFxMode) && (
-            <div className="rounded-lg border border-blue-900/50 bg-blue-950/20 p-2.5">
+            <div className="rounded-lg border border-info/25 bg-info-soft p-3">
               <label
                 htmlFor="ql-fx-rate"
-                className="mb-1 flex items-center justify-between text-[11px] font-medium text-blue-200"
+                className="mb-1 flex items-center justify-between text-[11px] font-medium text-info"
               >
                 <span className="inline-flex items-center gap-1">
                   <Lock className="h-3 w-3" />
                   Locked FX Rate (COP per 1 USD)
                 </span>
-                <span className="text-[10px] text-blue-300/80">Locked on save</span>
+                <span className="text-[10px] opacity-80">Locked on save</span>
               </label>
               <input
                 id="ql-fx-rate"
@@ -547,7 +545,7 @@ export function QuickLogDrawer({
                 placeholder={liveFxRate ? `Live rate (${liveFxRate})` : "e.g. 3450.00"}
                 value={fxRate}
                 onChange={(e) => setFxRate(e.target.value)}
-                className="min-h-[40px] w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-1.5 text-sm text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="min-h-[40px] w-full rounded-lg border border-hairline-strong bg-surface px-3 py-1.5 text-sm text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
           )}
@@ -555,7 +553,7 @@ export function QuickLogDrawer({
           {/* Quick Category Chips (Expense & Income) */}
           {(mode === "Expense" || mode === "Income") && (
             <div>
-              <label htmlFor="ql-category" className="mb-1.5 block text-slate-400">
+              <label htmlFor="ql-category" className="mb-1.5 block text-muted">
                 Category
               </label>
               {suggestedCategories.length > 0 && (
@@ -569,8 +567,8 @@ export function QuickLogDrawer({
                         onClick={() => setCategory(cat)}
                         className={`inline-flex min-h-[32px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                           selected
-                            ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
-                            : "border-slate-700/80 bg-[#0b0f12] text-slate-300 hover:border-slate-600 hover:text-white"
+                            ? "border-accent/40 bg-accent-soft text-positive"
+                            : "border-hairline-strong bg-surface-2 text-muted hover:text-ink"
                         }`}
                       >
                         {selected && <Check className="h-3 w-3" />}
@@ -586,7 +584,7 @@ export function QuickLogDrawer({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder={mode === "Expense" ? "Or type custom category..." : "e.g. Salary"}
-                className="min-h-[40px] w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+                className="min-h-[40px] w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-1.5 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
               />
             </div>
           )}
@@ -595,7 +593,7 @@ export function QuickLogDrawer({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <label htmlFor="ql-date" className="text-slate-400">
+                <label htmlFor="ql-date" className="text-muted">
                   Date
                 </label>
                 <div className="flex items-center gap-1">
@@ -604,8 +602,8 @@ export function QuickLogDrawer({
                     onClick={() => setDate(today)}
                     className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
                       date === today
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : "bg-slate-800 text-slate-400 hover:text-slate-200"
+                        ? "bg-accent-soft text-positive"
+                        : "bg-surface-2 text-muted hover:text-ink"
                     }`}
                   >
                     Today
@@ -615,8 +613,8 @@ export function QuickLogDrawer({
                     onClick={() => setDate(yesterday)}
                     className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
                       date === yesterday
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : "bg-slate-800 text-slate-400 hover:text-slate-200"
+                        ? "bg-accent-soft text-positive"
+                        : "bg-surface-2 text-muted hover:text-ink"
                     }`}
                   >
                     Yesterday
@@ -629,19 +627,19 @@ export function QuickLogDrawer({
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="min-h-[40px] w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-1.5 text-sm text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                className="min-h-[40px] w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-1.5 text-sm text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="ql-goal" className="mb-1 block text-slate-400">
+              <label htmlFor="ql-goal" className="mb-1 block text-muted">
                 Goal (optional)
               </label>
               <select
                 id="ql-goal"
                 value={goalId}
                 onChange={(e) => setGoalId(e.target.value)}
-                className="min-h-[40px] w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-1.5 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
+                className="min-h-[40px] w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
               >
                 <option value="">None</option>
                 {goals.map((g) => (
@@ -655,7 +653,7 @@ export function QuickLogDrawer({
 
           {/* Description */}
           <div>
-            <label htmlFor="ql-description" className="mb-1 block text-slate-400">
+            <label htmlFor="ql-description" className="mb-1 block text-muted">
               Description (optional)
             </label>
             <input
@@ -664,14 +662,14 @@ export function QuickLogDrawer({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Coffee, groceries, rent..."
-              className="min-h-[40px] w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-1.5 text-sm text-slate-100 placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+              className="min-h-[40px] w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-1.5 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
             />
           </div>
 
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
+              className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
             >
               {error}
             </div>
@@ -679,11 +677,11 @@ export function QuickLogDrawer({
         </form>
 
         {/* Sticky Footer */}
-        <div className="flex items-center justify-end gap-2 border-t border-slate-800 bg-[#0d1216] px-4 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-hairline bg-surface-2/60 px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-800"
+            className="min-h-[44px] rounded-lg border border-hairline-strong px-4 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink"
           >
             Cancel
           </button>
@@ -691,7 +689,7 @@ export function QuickLogDrawer({
             type="submit"
             form="quick-log-form"
             disabled={isSubmitting || isOffline}
-            className="min-h-[44px] flex-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+            className="min-h-[44px] flex-1 rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
           >
             {isSubmitting ? "Saving..." : isFxMode ? "Save Linked FX Transfer" : `Save ${mode}`}
           </button>

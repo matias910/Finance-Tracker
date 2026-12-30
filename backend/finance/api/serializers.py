@@ -28,6 +28,17 @@ class UserSerializer(serializers.Serializer):
     email = serializers.EmailField(allow_blank=True)
 
 
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs: dict) -> dict:
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError({"confirm_password": ["New passwords do not match."]})
+        return attrs
+
+
 class FxRateSnapshotSerializer(serializers.Serializer):
     pair = serializers.CharField()
     rate = serializers.DecimalField(max_digits=18, decimal_places=6, coerce_to_string=True)

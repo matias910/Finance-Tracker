@@ -9,7 +9,9 @@ import {
   YAxis,
 } from "recharts";
 
-import { formatCop, formatShortAxisCop, toChartCoordinate } from "../../lib/money";
+import { useFormatters } from "../../lib/appSettings";
+import { useT } from "../../lib/i18n";
+import { toChartCoordinate } from "../../lib/money";
 import type { MonthlyOverviewRow, OverviewGranularity } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
 
@@ -41,6 +43,8 @@ export function MonthlyOverviewCard({
   granularity,
   onGranularityChange,
 }: MonthlyOverviewCardProps) {
+  const fmt = useFormatters();
+  const t = useT();
   const data: BarDatum[] = rows.map((r) => ({
     label: r.label,
     income: toChartCoordinate(r.income_cop),
@@ -53,13 +57,13 @@ export function MonthlyOverviewCard({
 
   return (
     <DashboardCard
-      title="Monthly Overview"
+      title={t("dash.monthlyOverview")}
       headerRight={
         <select
           aria-label="Overview granularity"
           value={granularity}
           onChange={(e) => onGranularityChange(e.target.value as OverviewGranularity)}
-          className="rounded border border-[#0b1610]/30 bg-[#0d1a12] px-2 py-0.5 text-[10px] font-semibold text-emerald-200 focus:outline-none"
+          className="rounded-full border border-hairline-strong bg-surface-2 px-2.5 py-0.5 text-[10px] font-medium text-ink focus:border-accent focus:outline-none"
         >
           {GRANULARITY_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -70,23 +74,23 @@ export function MonthlyOverviewCard({
       }
     >
       {data.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-10 text-xs text-slate-500">
+        <div className="flex flex-1 items-center justify-center py-10 text-xs text-subtle">
           No cash-flow history yet.
         </div>
       ) : (
         <div className="h-[220px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: "#94a3b8", fontSize: 10 }}
-                axisLine={{ stroke: "#334155" }}
+                tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
+                axisLine={false}
                 tickLine={false}
               />
               <YAxis
-                tickFormatter={formatShortAxisCop}
-                tick={{ fill: "#94a3b8", fontSize: 10 }}
+                tickFormatter={(v: number) => fmt.shortAxisCop(v)}
+                tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
                 width={54}
@@ -94,31 +98,32 @@ export function MonthlyOverviewCard({
               <Legend
                 verticalAlign="top"
                 height={24}
-                iconSize={8}
-                wrapperStyle={{ fontSize: "11px", color: "#cbd5e1" }}
+                iconSize={7}
+                iconType="circle"
+                wrapperStyle={{ fontSize: "11px", color: "var(--muted)" }}
               />
               <Tooltip
-                cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
+                cursor={{ fill: "var(--surface-hover)", opacity: 0.45 }}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const row = payload[0].payload as BarDatum;
                   return (
-                    <div className="rounded-md border border-slate-700 bg-[#0d1216] px-3 py-2 text-xs shadow-xl">
-                      <div className="font-semibold text-slate-200">{row.label}</div>
-                      <div className="mt-1 flex items-center justify-between gap-4 text-emerald-400 tabular-nums">
+                    <div className="rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
+                      <div className="font-medium text-muted">{row.label}</div>
+                      <div className="mt-1 flex items-center justify-between gap-4 text-positive tabular-nums">
                         <span>Income</span>
-                        <span className="font-semibold">{formatCop(row.income_cop)}</span>
+                        <span className="font-semibold">{fmt.cop(row.income_cop)}</span>
                       </div>
-                      <div className="flex items-center justify-between gap-4 text-rose-400 tabular-nums">
+                      <div className="flex items-center justify-between gap-4 text-expense tabular-nums">
                         <span>Expenses</span>
-                        <span className="font-semibold">{formatCop(row.expenses_cop)}</span>
+                        <span className="font-semibold">{fmt.cop(row.expenses_cop)}</span>
                       </div>
                     </div>
                   );
                 }}
               />
-              <Bar dataKey="income" name="Income" fill="#4ea854" radius={[2, 2, 0, 0]} />
-              <Bar dataKey="expenses" name="Expenses" fill="#c84b4b" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="income" name="Income" fill="#07895D" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="expenses" name="Expenses" fill="#D96B6B" radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

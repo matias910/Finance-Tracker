@@ -172,15 +172,11 @@ describe("DashboardPage", () => {
       .find(Boolean);
     expect(foodRow).toHaveAttribute("data-zero", "false");
 
-    // Click Health pill -> modal shows all 10 checks + missing FX count
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /health\s*ok/i }));
-    expect(await screen.findByText("Integrity Checks (10)")).toBeInTheDocument();
-    expect(screen.getByText("Integrity Check #10")).toBeInTheDocument();
-    expect(screen.getByText(/USD transactions missing a locked FX rate/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /close health modal/i }));
+    // Health OK stays quiet on Dashboard (no warning banner)
+    expect(screen.queryByText(/integrity warning/i)).not.toBeInTheDocument();
 
     // Switch Monthly Overview granularity -> triggers backend query
+    const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText(/overview granularity/i), "quarterly");
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -188,5 +184,38 @@ describe("DashboardPage", () => {
         expect.anything(),
       );
     });
+  });
+
+  it("shows calm integrity alert banner on WARNING and opens Health modal", async () => {
+    const warningDashboard = {
+      ...SYNTHETIC_DASHBOARD,
+      health: { status: "WARNING", failing_check_count: 1, missing_fx_usd_count: 4 },
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/dashboard/")) {
+        return new Response(JSON.stringify(warningDashboard), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("/api/health/")) {
+        return new Response(JSON.stringify({ ...SYNTHETIC_HEALTH, status: "WARNING" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    renderDashboard();
+
+    const user = userEvent.setup();
+    const banner = await screen.findByRole("button", { name: /integrity warning/i });
+    await user.click(banner);
+    expect(await screen.findByText("Integrity Checks (10)")).toBeInTheDocument();
+    expect(screen.getByText("Integrity Check #10")).toBeInTheDocument();
+    expect(screen.getByText(/USD transactions missing a locked FX rate/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /close health modal/i }));
   });
 });

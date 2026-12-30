@@ -1,14 +1,16 @@
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 
-import { formatCop, formatShortAxisCop, formatUsd, toChartCoordinate } from "../../lib/money";
+import { useFormatters } from "../../lib/appSettings";
+import { useT } from "../../lib/i18n";
+import { toChartCoordinate } from "../../lib/money";
 import type { MonthlyNetWorthPoint } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
 
@@ -25,6 +27,8 @@ interface ChartPoint {
 }
 
 export function NetWorthEvolutionChart({ points }: NetWorthEvolutionChartProps) {
+  const fmt = useFormatters();
+  const t = useT();
   const data: ChartPoint[] = points.map((p) => ({
     label: p.label,
     value: toChartCoordinate(p.net_worth_cop),
@@ -34,25 +38,31 @@ export function NetWorthEvolutionChart({ points }: NetWorthEvolutionChartProps) 
   }));
 
   return (
-    <DashboardCard title="Net Worth Evolution">
+    <DashboardCard title={t("dash.netWorthEvolution")}>
       {data.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-10 text-xs text-slate-500">
+        <div className="flex flex-1 items-center justify-center py-10 text-xs text-subtle">
           No historical data yet.
         </div>
       ) : (
         <div className="h-[220px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" vertical={false} />
+            <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 4 }}>
+              <defs>
+                <linearGradient id="nwEmeraldFade" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#07895D" stopOpacity={0.26} />
+                  <stop offset="100%" stopColor="#07895D" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: "#94a3b8", fontSize: 10 }}
-                axisLine={{ stroke: "#334155" }}
+                tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
+                axisLine={false}
                 tickLine={false}
               />
               <YAxis
-                tickFormatter={formatShortAxisCop}
-                tick={{ fill: "#94a3b8", fontSize: 10 }}
+                tickFormatter={(v: number) => fmt.shortAxisCop(v)}
+                tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
                 width={54}
@@ -62,27 +72,28 @@ export function NetWorthEvolutionChart({ points }: NetWorthEvolutionChartProps) 
                   if (!active || !payload?.length) return null;
                   const pt = payload[0].payload as ChartPoint;
                   return (
-                    <div className="rounded-md border border-slate-700 bg-[#0d1216] px-3 py-2 text-xs shadow-xl">
-                      <div className="font-semibold text-slate-200">{pt.label}</div>
-                      <div className="mt-1 font-bold text-blue-400 tabular-nums">
-                        {formatCop(pt.net_worth_cop)}
+                    <div className="rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-xs shadow-xl">
+                      <div className="font-medium text-muted">{pt.label}</div>
+                      <div className="mt-1 font-semibold text-ink tabular-nums">
+                        {fmt.cop(pt.net_worth_cop)}
                       </div>
-                      <div className="mt-0.5 text-[10px] text-slate-400 tabular-nums">
-                        COP: {formatCop(pt.cop_total)} · USD: {formatUsd(pt.usd_total)}
+                      <div className="mt-0.5 text-[10px] text-muted tabular-nums">
+                        COP: {fmt.cop(pt.cop_total)} · USD: {fmt.usd(pt.usd_total)}
                       </div>
                     </div>
                   );
                 }}
               />
-              <Line
+              <Area
                 type="monotone"
                 dataKey="value"
-                stroke="#3b82f6"
-                strokeWidth={2.25}
-                dot={{ r: 3.5, fill: "#3b82f6", stroke: "#0d1216", strokeWidth: 1.5 }}
-                activeDot={{ r: 5, fill: "#60a5fa" }}
+                stroke="#07895D"
+                strokeWidth={2}
+                fill="url(#nwEmeraldFade)"
+                dot={{ r: 3, fill: "#07895D", stroke: "var(--surface)", strokeWidth: 1.5 }}
+                activeDot={{ r: 4.5, fill: "#09A06E", stroke: "var(--surface)", strokeWidth: 1.5 }}
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         </div>
       )}

@@ -231,3 +231,34 @@ export interface FinanceSettings {
 export interface SyncVersionResponse {
   version: number;
 }
+
+export interface UiImportIssue {
+  source_file: string;
+  row_number: number;
+  status: string;
+  message: string;
+}
+
+export interface UiImportReport {
+  dry_run: boolean;
+  detected_format: string;
+  batch_id: number | null;
+  rows_read: number;
+  rows_accepted: number;
+  rows_rejected: number;
+  rows_skipped: number;
+  warning_count: number;
+  truncated_logs: boolean;
+  issues: UiImportIssue[];
+}
+
+export interface SheetsStatusResponse {
+  configured: boolean;
+}
+
+export interface SheetsTestPingResponse {
+  configured: boolean;
+  ok: boolean;
+  status_code: number | null;
+  detail: string;
+}

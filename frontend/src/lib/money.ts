@@ -1,9 +1,14 @@
 import type { Currency } from "./types";
 
 /**
- * Pure string-based monetary display formatters.
+ * Pure string-based monetary and date display formatters.
  * NEVER uses JavaScript floating-point arithmetic for monetary values.
  */
+
+export type NumberFormatPreference = "comma" | "dot";
+export type DateFormatPreference = "YYYY-MM-DD" | "DD/MM/YYYY";
+
+export const MASKED_AMOUNT = "••••••";
 
 interface DecimalParts {
   negative: boolean;
@@ -73,8 +78,15 @@ function roundDecimalString(raw: string | null | undefined, places: number): Dec
   };
 }
 
-function addThousandsCommas(intDigits: string): string {
-  return intDigits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+function formatGroupedDigits(
+  intDigits: string,
+  fracDigits: string,
+  numberFormat: NumberFormatPreference = "comma",
+): string {
+  const thousandsSep = numberFormat === "dot" ? "." : ",";
+  const decimalSep = numberFormat === "dot" ? "," : ".";
+  const groupedInt = intDigits.replace(/\B(?=(\d{3})+(?!\d))/g, thousandsSep);
+  return fracDigits ? `${groupedInt}${decimalSep}${fracDigits}` : groupedInt;
 }
 
 export function isZeroMoney(raw: string | null | undefined): boolean {
@@ -86,50 +98,103 @@ export function isNegativeMoney(raw: string | null | undefined): boolean {
   return parseDecimalString(raw).negative;
 }
 
-export function formatCop(raw: string | null | undefined, options?: { decimals?: number }): string {
+export function formatCop(
+  raw: string | null | undefined,
+  options?: { decimals?: number; numberFormat?: NumberFormatPreference; masked?: boolean },
+): string {
+  if (options?.masked) return MASKED_AMOUNT;
   const decimals = options?.decimals ?? 0;
   const { negative, intDigits, fracDigits } = roundDecimalString(raw, decimals);
   const sign = negative ? "-" : "";
-  const body = addThousandsCommas(intDigits) + (decimals > 0 ? `.${fracDigits}` : "");
+  const body = formatGroupedDigits(
+    intDigits,
+    decimals > 0 ? fracDigits : "",
+    options?.numberFormat ?? "comma",
+  );
   return `${sign}$${body}`;
 }
 
 export function formatUsd(
   raw: string | null | undefined,
-  options?: { decimals?: number; prefix?: string },
+  options?: {
+    decimals?: number;
+    prefix?: string;
+    numberFormat?: NumberFormatPreference;
+    masked?: boolean;
+  },
 ): string {
+  if (options?.masked) return MASKED_AMOUNT;
   const decimals = options?.decimals ?? 2;
   const prefix = options?.prefix ?? "$";
   const { negative, intDigits, fracDigits } = roundDecimalString(raw, decimals);
   const sign = negative ? "-" : "";
-  const body = addThousandsCommas(intDigits) + (decimals > 0 ? `.${fracDigits}` : "");
+  const body = formatGroupedDigits(
+    intDigits,
+    decimals > 0 ? fracDigits : "",
+    options?.numberFormat ?? "comma",
+  );
   return `${sign}${prefix}${body}`;
 }
 
 export function formatMoney(
   raw: string | null | undefined,
   currency: Currency,
-  options?: { compactCop?: boolean; usdPrefix?: string },
+  options?: {
+    compactCop?: boolean;
+    usdPrefix?: string;
+    numberFormat?: NumberFormatPreference;
+    masked?: boolean;
+  },
 ): string {
+  if (options?.masked) return MASKED_AMOUNT;
   if (currency === "USD") {
-    return formatUsd(raw, { decimals: 2, prefix: options?.usdPrefix ?? "US$" });
+    return formatUsd(raw, {
+      decimals: 2,
+      prefix: options?.usdPrefix ?? "US$",
+      numberFormat: options?.numberFormat,
+    });
   }
-  return formatCop(raw, { decimals: options?.compactCop ? 0 : 0 });
+  return formatCop(raw, {
+    decimals: options?.compactCop ? 0 : 0,
+    numberFormat: options?.numberFormat,
+  });
 }
 
-export function formatPct(raw: string | null | undefined, decimals = 2): string {
+export function formatPct(
+  raw: string | null | undefined,
+  decimals = 2,
+  options?: { numberFormat?: NumberFormatPreference },
+): string {
   const { negative, intDigits, fracDigits } = roundDecimalString(raw, decimals);
   const sign = negative ? "-" : "";
-  const body = intDigits + (decimals > 0 ? `.${fracDigits}` : "");
+  const decimalSep = options?.numberFormat === "dot" ? "," : ".";
+  const body = intDigits + (decimals > 0 ? `${decimalSep}${fracDigits}` : "");
   return `${sign}${body}%`;
 }
 
-export function formatFxRate(raw: string | null | undefined): string {
+export function formatFxRate(
+  raw: string | null | undefined,
+  options?: { numberFormat?: NumberFormatPreference },
+): string {
   const { negative, intDigits, fracDigits } = parseDecimalString(raw);
   const sign = negative ? "-" : "";
   const trimmedFrac = fracDigits.replace(/0+$/, "");
   const displayFrac = trimmedFrac.length >= 2 ? trimmedFrac : fracDigits.slice(0, 2);
-  return `${sign}${addThousandsCommas(intDigits)}${displayFrac ? `.${displayFrac}` : ""}`;
+  const body = formatGroupedDigits(intDigits, displayFrac, options?.numberFormat ?? "comma");
+  return `${sign}${body}`;
+}
+
+export function formatDate(
+  isoDate: string | null | undefined,
+  format: DateFormatPreference = "YYYY-MM-DD",
+): string {
+  if (!isoDate) return "—";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) return isoDate;
+  if (format === "DD/MM/YYYY") {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  return `${match[1]}-${match[2]}-${match[3]}`;
 }
 
 /**
@@ -155,7 +220,8 @@ export function toChartCoordinate(raw: string | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function formatShortAxisCop(value: number): string {
+export function formatShortAxisCop(value: number, masked = false): string {
+  if (masked) return "•••";
   const abs = Math.abs(value);
   const sign = value < 0 ? "-" : "";
   if (abs >= 1_000_000) {

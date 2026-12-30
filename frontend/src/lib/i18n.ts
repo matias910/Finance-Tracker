@@ -1,0 +1,291 @@
+import { useCallback } from "react";
+
+import { useAppSettings, type LanguagePreference } from "./appSettings";
+
+const EN = {
+  // Navigation & App Shell
+  "nav.dashboard": "Dashboard",
+  "nav.transactions": "Transactions",
+  "nav.accounts": "Accounts",
+  "nav.goals": "Goals",
+  "nav.settings": "Settings",
+  "nav.profile": "Profile",
+  "nav.toggleMenu": "Toggle navigation menu",
+  "nav.closeMenu": "Close navigation menu",
+  "nav.discreetShow": "Show monetary amounts",
+  "nav.discreetHide": "Hide monetary amounts",
+  "nav.offlineTitle": "Offline — Read-only mode.",
+  "nav.offlineDetail":
+    "Showing last-synced data. Adding or editing transactions requires a network connection.",
+  "nav.quickLog": "Quick log transaction",
+  "nav.quickLogOffline": "Quick log transaction (disabled while offline)",
+
+  // Dashboard
+  "dash.period.this_month": "This Month",
+  "dash.period.last_month": "Last Month",
+  "dash.period.ytd": "Year to Date",
+  "dash.period.all_time": "All Time",
+  "dash.period.custom": "Custom",
+  "dash.currentPosition": "Current Position",
+  "dash.spendingByCategory": "Spending by Category",
+  "dash.incomeByCategory": "Income by Category",
+  "dash.netWorthEvolution": "Net Worth Evolution",
+  "dash.spendingBreakdown": "Spending Breakdown",
+  "dash.incomeBreakdown": "Income Breakdown",
+  "dash.monthlyOverview": "Monthly Overview",
+  "dash.periodCashFlow": "Period Cash Flow",
+  "dash.goals": "Goals",
+  "dash.integrityWarning": "Integrity warning:",
+  "dash.inspect": "Inspect",
+
+  // Transactions
+  "txn.newTransaction": "New Transaction",
+  "txn.fxTransfer": "FX Transfer",
+  "txn.searchPlaceholder": "Search description or category...",
+  "txn.filters": "Filters",
+  "txn.clearFilters": "Clear filters",
+  "txn.allTypes": "All Types",
+  "txn.allAccounts": "All Accounts",
+  "txn.allCurrencies": "All Currencies",
+  "txn.allGoals": "All Goals",
+  "txn.missingFxOnly": "Missing locked FX only (USD)",
+  "txn.empty": "No transactions match the current filters.",
+  "txn.loading": "Loading transactions...",
+
+  // Accounts
+  "acc.newAccount": "New Account",
+  "acc.loading": "Loading accounts...",
+  "acc.liquid": "Liquid",
+  "acc.archived": "Archived",
+
+  // Goals
+  "goal.newGoal": "New Goal",
+  "goal.loading": "Loading goals...",
+  "goal.reserved": "Reserved",
+  "goal.target": "Target",
+  "goal.remaining": "Remaining",
+  "goal.reqMonthly": "Req. Monthly",
+
+  // Profile
+  "profile.account": "Account",
+  "profile.security": "Security",
+  "profile.changePassword": "Change Password",
+  "profile.currentPassword": "Current Password",
+  "profile.newPassword": "New Password",
+  "profile.confirmPassword": "Confirm New Password",
+  "profile.updatePassword": "Update Password",
+  "profile.updating": "Updating...",
+  "profile.passwordUpdated": "Password updated successfully.",
+  "profile.exportData": "Export Data",
+  "profile.exportDesc": "Download a complete backup of your accounts, goals, and transactions.",
+  "profile.exportCsv": "Export CSV (.zip)",
+  "profile.exportJson": "Export JSON",
+  "profile.exporting": "Exporting...",
+  "profile.importData": "Import Data",
+  "profile.importDesc":
+    "Upload a Google Sheets CSV bundle (.zip) or a Finance Tracker export (.zip or .json).",
+  "profile.selectFile": "Choose .zip or .json file",
+  "profile.previewImport": "Preview (Dry-Run)",
+  "profile.previewing": "Validating...",
+  "profile.confirmImport": "Confirm Import",
+  "profile.importing": "Importing...",
+  "profile.resetImport": "Clear",
+  "profile.dryRunComplete": "Dry-run preview complete — no changes written yet.",
+  "profile.importComplete": "Import committed successfully.",
+  "profile.session": "Session",
+  "profile.signOut": "Sign Out",
+  "profile.signingOut": "Signing out...",
+
+  // Settings
+  "settings.appearance": "Appearance",
+  "settings.theme": "Theme",
+  "settings.themeDesc": "Switch between deep obsidian dark and warm alabaster light.",
+  "settings.theme.dark": "Dark",
+  "settings.theme.light": "Light",
+  "settings.theme.system": "System",
+  "settings.language": "Language",
+  "settings.languageDesc": "Choose interface language.",
+  "settings.privacy": "Privacy",
+  "settings.discreetMode": "Discreet Mode",
+  "settings.discreetDesc": "Mask all monetary figures across views for public use.",
+  "settings.formatting": "Number & Date Formatting",
+  "settings.numberFormat": "Number Separators",
+  "settings.dateFormat": "Date Format",
+  "settings.preview": "Preview",
+  "settings.financial": "Financial Preferences",
+  "settings.netWorthFloor": "Net Worth Floor (COP)",
+  "settings.saveFloor": "Save Floor",
+  "settings.floorSaved": "Net Worth Floor updated.",
+  "settings.fxRate": "USD/COP Valuation Rate",
+  "settings.refreshLive": "Refresh Live Rate",
+  "settings.manualOverride": "Manual Valuation Override",
+  "settings.applyOverride": "Apply Override",
+  "settings.clearOverride": "Clear Override",
+  "settings.systemStatus": "System Integrity & Integrations",
+  "settings.healthTitle": "Ledger Integrity / Health",
+  "settings.reverify": "Re-verify",
+  "settings.verifying": "Verifying...",
+  "settings.sheetsTitle": "Google Sheets Mirror",
+  "settings.sheetsConnected": "Connected",
+  "settings.sheetsNotConfigured": "Not Configured",
+  "settings.sheetsTestPing": "Send Test Ping",
+  "settings.sheetsPinging": "Testing...",
+
+  // Common
+  "common.cancel": "Cancel",
+  "common.save": "Save",
+  "common.offlineDisabled": "Available when online",
+  "common.loading": "Loading...",
+} as const;
+
+export type TranslationKey = keyof typeof EN;
+
+const ES: Record<TranslationKey, string> = {
+  // Navigation & App Shell
+  "nav.dashboard": "Panel",
+  "nav.transactions": "Transacciones",
+  "nav.accounts": "Cuentas",
+  "nav.goals": "Metas",
+  "nav.settings": "Ajustes",
+  "nav.profile": "Perfil",
+  "nav.toggleMenu": "Abrir o cerrar menú de navegación",
+  "nav.closeMenu": "Cerrar menú de navegación",
+  "nav.discreetShow": "Mostrar montos monetarios",
+  "nav.discreetHide": "Ocultar montos monetarios",
+  "nav.offlineTitle": "Sin conexión — Modo solo lectura.",
+  "nav.offlineDetail":
+    "Mostrando datos sincronizados. Agregar o editar transacciones requiere conexión a internet.",
+  "nav.quickLog": "Registro rápido de transacción",
+  "nav.quickLogOffline": "Registro rápido (deshabilitado sin conexión)",
+
+  // Dashboard
+  "dash.period.this_month": "Este mes",
+  "dash.period.last_month": "Mes anterior",
+  "dash.period.ytd": "Año a la fecha",
+  "dash.period.all_time": "Todo el historial",
+  "dash.period.custom": "Personalizado",
+  "dash.currentPosition": "Posición actual",
+  "dash.spendingByCategory": "Gastos por categoría",
+  "dash.incomeByCategory": "Ingresos por categoría",
+  "dash.netWorthEvolution": "Evolución del patrimonio",
+  "dash.spendingBreakdown": "Distribución de gastos",
+  "dash.incomeBreakdown": "Distribución de ingresos",
+  "dash.monthlyOverview": "Resumen mensual",
+  "dash.periodCashFlow": "Flujo de caja del periodo",
+  "dash.goals": "Metas",
+  "dash.integrityWarning": "Alerta de integridad:",
+  "dash.inspect": "Inspeccionar",
+
+  // Transactions
+  "txn.newTransaction": "Nueva transacción",
+  "txn.fxTransfer": "Conversión FX",
+  "txn.searchPlaceholder": "Buscar descripción o categoría...",
+  "txn.filters": "Filtros",
+  "txn.clearFilters": "Limpiar filtros",
+  "txn.allTypes": "Todos los tipos",
+  "txn.allAccounts": "Todas las cuentas",
+  "txn.allCurrencies": "Todas las monedas",
+  "txn.allGoals": "Todas las metas",
+  "txn.missingFxOnly": "Solo USD sin tasa FX fija",
+  "txn.empty": "No hay transacciones con los filtros actuales.",
+  "txn.loading": "Cargando transacciones...",
+
+  // Accounts
+  "acc.newAccount": "Nueva cuenta",
+  "acc.loading": "Cargando cuentas...",
+  "acc.liquid": "Disponible",
+  "acc.archived": "Archivada",
+
+  // Goals
+  "goal.newGoal": "Nueva meta",
+  "goal.loading": "Cargando metas...",
+  "goal.reserved": "Reservado",
+  "goal.target": "Objetivo",
+  "goal.remaining": "Restante",
+  "goal.reqMonthly": "Mensual req.",
+
+  // Profile
+  "profile.account": "Cuenta",
+  "profile.security": "Seguridad",
+  "profile.changePassword": "Cambiar contraseña",
+  "profile.currentPassword": "Contraseña actual",
+  "profile.newPassword": "Nueva contraseña",
+  "profile.confirmPassword": "Confirmar nueva contraseña",
+  "profile.updatePassword": "Actualizar contraseña",
+  "profile.updating": "Actualizando...",
+  "profile.passwordUpdated": "Contraseña actualizada correctamente.",
+  "profile.exportData": "Exportar datos",
+  "profile.exportDesc": "Descarga una copia completa de tus cuentas, metas y transacciones.",
+  "profile.exportCsv": "Exportar CSV (.zip)",
+  "profile.exportJson": "Exportar JSON",
+  "profile.exporting": "Exportando...",
+  "profile.importData": "Importar datos",
+  "profile.importDesc":
+    "Sube un paquete CSV de Google Sheets (.zip) o una exportación de Finance Tracker (.zip o .json).",
+  "profile.selectFile": "Elegir archivo .zip o .json",
+  "profile.previewImport": "Vista previa (simulación)",
+  "profile.previewing": "Validando...",
+  "profile.confirmImport": "Confirmar importación",
+  "profile.importing": "Importando...",
+  "profile.resetImport": "Limpiar",
+  "profile.dryRunComplete": "Vista previa lista — aún no se han guardado cambios.",
+  "profile.importComplete": "Importación completada correctamente.",
+  "profile.session": "Sesión",
+  "profile.signOut": "Cerrar sesión",
+  "profile.signingOut": "Cerrando sesión...",
+
+  // Settings
+  "settings.appearance": "Apariencia",
+  "settings.theme": "Tema",
+  "settings.themeDesc": "Alterna entre obsidiana oscura y alabastro claro.",
+  "settings.theme.dark": "Oscuro",
+  "settings.theme.light": "Claro",
+  "settings.theme.system": "Sistema",
+  "settings.language": "Idioma",
+  "settings.languageDesc": "Elige el idioma de la interfaz.",
+  "settings.privacy": "Privacidad",
+  "settings.discreetMode": "Modo discreto",
+  "settings.discreetDesc": "Oculta todos los montos monetarios en la aplicación.",
+  "settings.formatting": "Formato de números y fechas",
+  "settings.numberFormat": "Separadores numéricos",
+  "settings.dateFormat": "Formato de fecha",
+  "settings.preview": "Vista previa",
+  "settings.financial": "Preferencias financieras",
+  "settings.netWorthFloor": "Piso de patrimonio neto (COP)",
+  "settings.saveFloor": "Guardar piso",
+  "settings.floorSaved": "Piso de patrimonio neto actualizado.",
+  "settings.fxRate": "Tasa de valoración USD/COP",
+  "settings.refreshLive": "Actualizar tasa en vivo",
+  "settings.manualOverride": "Tasa manual personalizada",
+  "settings.applyOverride": "Aplicar tasa",
+  "settings.clearOverride": "Quitar tasa manual",
+  "settings.systemStatus": "Integridad del sistema e integraciones",
+  "settings.healthTitle": "Integridad del libro / Salud",
+  "settings.reverify": "Verificar de nuevo",
+  "settings.verifying": "Verificando...",
+  "settings.sheetsTitle": "Espejo de Google Sheets",
+  "settings.sheetsConnected": "Conectado",
+  "settings.sheetsNotConfigured": "No configurado",
+  "settings.sheetsTestPing": "Enviar ping de prueba",
+  "settings.sheetsPinging": "Probando...",
+
+  // Common
+  "common.cancel": "Cancelar",
+  "common.save": "Guardar",
+  "common.offlineDisabled": "Disponible con conexión",
+  "common.loading": "Cargando...",
+};
+
+const DICTIONARIES: Record<LanguagePreference, Record<TranslationKey, string>> = {
+  en: EN,
+  es: ES,
+};
+
+export function translate(lang: LanguagePreference, key: TranslationKey): string {
+  return DICTIONARIES[lang]?.[key] ?? EN[key];
+}
+
+export function useT() {
+  const { language } = useAppSettings();
+  return useCallback((key: TranslationKey) => translate(language, key), [language]);
+}

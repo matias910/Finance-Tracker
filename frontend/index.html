@@ -3,12 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0d1216" />
+    <meta name="theme-color" content="#0A0C0D" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Finance" />
     <title>Finance Tracker</title>
+    <script>
+      (function () {
+        try {
+          var pref = window.localStorage.getItem("ft:theme") || "dark";
+          var prefersDark =
+            window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var isDark = pref === "dark" || (pref === "system" && prefersDark);
+          document.documentElement.classList.toggle("dark", isDark);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute("content", isDark ? "#0A0C0D" : "#F7F7F5");
+          }
+        } catch (e) {
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
@@ -19,7 +36,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#080b0e] text-slate-100 antialiased selection:bg-emerald-500/30">
+  <body class="bg-canvas text-ink antialiased selection:bg-accent/25">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

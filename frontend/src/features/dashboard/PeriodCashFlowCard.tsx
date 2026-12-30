@@ -1,4 +1,6 @@
-import { clampPctForCss, formatCop, formatPct, isNegativeMoney } from "../../lib/money";
+import { useFormatters } from "../../lib/appSettings";
+import { useT } from "../../lib/i18n";
+import { clampPctForCss, isNegativeMoney } from "../../lib/money";
 import type { PeriodCashFlow } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
 
@@ -7,78 +9,77 @@ interface PeriodCashFlowCardProps {
 }
 
 export function PeriodCashFlowCard({ cashFlow }: PeriodCashFlowCardProps) {
+  const fmt = useFormatters();
+  const t = useT();
   const savingsNegative = isNegativeMoney(cashFlow.period_savings_cop);
   const rateNegative = isNegativeMoney(cashFlow.savings_rate_pct);
 
   return (
-    <DashboardCard title="Period Cash Flow">
+    <DashboardCard title={t("dash.periodCashFlow")}>
       <div className="grid flex-1 grid-cols-2 gap-2.5">
-        {/* Row 1 */}
-        <div className="flex flex-col justify-between rounded-md border border-slate-800/80 bg-[#141a18] p-2.5">
-          <span className="text-[11px] text-slate-400">Income</span>
-          <span className="mt-1 text-right text-sm font-bold text-emerald-400 tabular-nums sm:text-base">
-            {formatCop(cashFlow.income_cop)}
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
+          <span className="text-[11px] text-muted">Income</span>
+          <span className="mt-1.5 text-right text-sm font-semibold text-positive tabular-nums sm:text-base">
+            {fmt.cop(cashFlow.income_cop)}
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-md border border-slate-800/80 bg-[#141a18] p-2.5">
-          <span className="text-[11px] text-slate-400">Savings Rate</span>
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
+          <span className="text-[11px] text-muted">Savings Rate</span>
           <span
-            className={`mt-1 text-right text-sm font-bold tabular-nums sm:text-base ${
-              rateNegative ? "text-rose-400" : "text-emerald-400"
+            className={`mt-1.5 text-right text-sm font-semibold tabular-nums sm:text-base ${
+              rateNegative ? "text-expense" : "text-positive"
             }`}
           >
-            {formatPct(cashFlow.savings_rate_pct, 2)}
+            {fmt.pct(cashFlow.savings_rate_pct, 2)}
           </span>
         </div>
 
-        {/* Row 2 */}
-        <div className="flex flex-col justify-between rounded-md border border-slate-800/80 bg-[#191416] p-2.5">
-          <span className="text-[11px] text-slate-400">Expenses</span>
-          <span className="mt-1 text-right text-sm font-bold text-rose-400 tabular-nums sm:text-base">
-            {formatCop(cashFlow.expenses_cop)}
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
+          <span className="text-[11px] text-muted">Expenses</span>
+          <span className="mt-1.5 text-right text-sm font-semibold text-expense tabular-nums sm:text-base">
+            {fmt.cop(cashFlow.expenses_cop)}
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-md border border-slate-800/80 bg-[#13191d] p-2.5">
-          <span className="text-[11px] text-slate-400">Transactions</span>
-          <span className="mt-1 text-right text-sm font-bold text-slate-100 tabular-nums sm:text-base">
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
+          <span className="text-[11px] text-muted">Transactions</span>
+          <span className="mt-1.5 text-right text-sm font-semibold text-ink tabular-nums sm:text-base">
             {cashFlow.transaction_count}
           </span>
         </div>
 
-        {/* Row 3 */}
-        <div className="flex flex-col justify-between rounded-md border border-slate-800/80 bg-[#141a18] p-2.5">
-          <span className="text-[11px] text-slate-400">Period Savings</span>
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
+          <span className="text-[11px] text-muted">Period Savings</span>
           <span
-            className={`mt-1 text-right text-sm font-bold tabular-nums sm:text-base ${
-              savingsNegative ? "text-rose-400" : "text-emerald-400"
+            className={`mt-1.5 text-right text-sm font-semibold tabular-nums sm:text-base ${
+              savingsNegative ? "text-expense" : "text-positive"
             }`}
           >
-            {formatCop(cashFlow.period_savings_cop)}
+            {fmt.cop(cashFlow.period_savings_cop)}
           </span>
         </div>
 
-        <div className="flex flex-col justify-between rounded-md border border-slate-800/80 bg-[#13191d] p-2.5">
-          <span className="text-[11px] text-slate-400">Saved vs. Spent</span>
-          <div className="mt-1.5">
+        <div className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-2 p-3">
+          <span className="text-[11px] text-muted">Saved vs. Spent</span>
+          <div className="mt-2">
             <div
-              className="flex h-3 w-full overflow-hidden rounded-sm bg-slate-800"
+              className="flex h-1.5 w-full overflow-hidden rounded-full bg-track"
               title={`Saved ${cashFlow.saved_share_pct}% / Spent ${cashFlow.spent_share_pct}%`}
               aria-label={`Saved ${cashFlow.saved_share_pct}%, Spent ${cashFlow.spent_share_pct}%`}
             >
               <div
-                className="bg-emerald-400 transition-all"
+                className="bg-accent transition-all"
                 style={{ width: clampPctForCss(cashFlow.saved_share_pct) }}
               />
               <div
-                className="bg-rose-500/85 transition-all"
+                className="bg-expense transition-all"
                 style={{ width: clampPctForCss(cashFlow.spent_share_pct) }}
               />
             </div>
-            <div className="mt-1 flex justify-between text-[10px] text-slate-400 tabular-nums">
-              <span className="text-emerald-400">{cashFlow.saved_share_pct}%</span>
-              <span className="text-rose-400">{cashFlow.spent_share_pct}%</span>
+            <div className="mt-1.5 flex justify-between text-[10px] text-muted tabular-nums">
+              <span className="text-positive">{cashFlow.saved_share_pct}%</span>
+              <span className="text-expense">{cashFlow.spent_share_pct}%</span>
             </div>
           </div>
         </div>

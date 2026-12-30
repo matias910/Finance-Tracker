@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
 
 import { api } from "../../lib/api";
-import { formatFxRate } from "../../lib/money";
+import { useFormatters } from "../../lib/appSettings";
+import { useT, type TranslationKey } from "../../lib/i18n";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
-import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import type { OverviewGranularity, PeriodPreset } from "../../lib/types";
+import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import { ActiveGoalsCard } from "./ActiveGoalsCard";
 import { CategoryBreakdownChart } from "./CategoryBreakdownChart";
 import { CategoryTableCard } from "./CategoryTableCard";
@@ -17,18 +18,21 @@ import { MonthlyOverviewCard } from "./MonthlyOverviewCard";
 import { NetWorthEvolutionChart } from "./NetWorthEvolutionChart";
 import { PeriodCashFlowCard } from "./PeriodCashFlowCard";
 
-const PERIOD_OPTIONS: { value: PeriodPreset; label: string }[] = [
-  { value: "this_month", label: "This Month" },
-  { value: "last_month", label: "Last Month" },
-  { value: "ytd", label: "Year to Date" },
-  { value: "all_time", label: "All Time" },
-  { value: "custom", label: "Custom" },
+const PERIOD_OPTIONS: { value: PeriodPreset; key: TranslationKey }[] = [
+  { value: "this_month", key: "dash.period.this_month" },
+  { value: "last_month", key: "dash.period.last_month" },
+  { value: "ytd", key: "dash.period.ytd" },
+  { value: "all_time", key: "dash.period.all_time" },
+  { value: "custom", key: "dash.period.custom" },
 ];
 
 export function DashboardPage() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
   const isOffline = !isOnline;
+  const fmt = useFormatters();
+  const t = useT();
+
   const [period, setPeriod] = useState<PeriodPreset>("this_month");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
@@ -71,126 +75,106 @@ export function DashboardPage() {
   const report = dashboardQuery.data;
 
   return (
-    <div className="space-y-3">
-      {/* Top Banner + Control Bar matching the spreadsheet hierarchy */}
-      <div className="overflow-hidden rounded-lg border border-emerald-950/70 bg-[#101518]">
-        <div className="bg-[#98d3ae] px-4 py-1.5 text-center text-xs font-bold uppercase tracking-[0.18em] text-[#09150e]">
-          Financial Dashboard
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Period Preset */}
-            <label className="flex items-center gap-1.5">
-              <span className="font-semibold text-slate-400">View</span>
-              <select
-                aria-label="Dashboard period"
-                value={period}
-                onChange={(e) => setPeriod(e.target.value as PeriodPreset)}
-                className="rounded border border-slate-700 bg-[#0b0f12] px-2 py-1 text-xs font-medium text-slate-100 focus:border-emerald-400 focus:outline-none"
-              >
-                {PERIOD_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {/* Start / End Dates */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-400">Start Date</span>
-              {period === "custom" ? (
-                <input
-                  type="date"
-                  aria-label="Custom start date"
-                  value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
-                  className="rounded border border-slate-700 bg-[#0b0f12] px-2 py-0.5 text-xs text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
-                />
-              ) : (
-                <span className="rounded bg-[#0b0f12] px-2 py-1 text-slate-200 tabular-nums">
-                  {report?.period.start_date ?? "All"}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-400">End Date</span>
-              {period === "custom" ? (
-                <input
-                  type="date"
-                  aria-label="Custom end date"
-                  value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
-                  className="rounded border border-slate-700 bg-[#0b0f12] px-2 py-0.5 text-xs text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
-                />
-              ) : (
-                <span className="rounded bg-[#0b0f12] px-2 py-1 text-slate-200 tabular-nums">
-                  {report?.period.end_date ?? "Present"}
-                </span>
-              )}
-            </div>
-
-            {/* USD/COP Rate */}
-            {report && (
-              <button
-                type="button"
-                onClick={() => setFxOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded border border-slate-700/80 bg-[#0b0f12] px-2.5 py-1 text-xs transition hover:border-emerald-500/60"
-              >
-                <span className="font-semibold text-slate-400">USD/COP Rate</span>
-                <span className="font-semibold text-slate-100 tabular-nums">
-                  {formatFxRate(report.fx.rate)}
-                </span>
-                {report.fx.is_manual_override && (
-                  <span className="rounded bg-sky-500/20 px-1.5 py-0.2 text-[10px] font-semibold text-sky-300">
-                    MANUAL
-                  </span>
-                )}
-                {report.fx.is_stale && (
-                  <span className="rounded bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-semibold text-amber-300">
-                    STALE
-                  </span>
-                )}
-              </button>
-            )}
+    <div className="space-y-4">
+      {/* Compact Single-Row Control Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Period Selector Pill */}
+          <div className="relative inline-flex items-center">
+            <select
+              aria-label="Dashboard period"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as PeriodPreset)}
+              className="appearance-none rounded-full border border-hairline-strong bg-surface py-1.5 pr-8 pl-3.5 text-xs font-medium text-ink transition hover:border-accent/50 focus:border-accent focus:outline-none"
+            >
+              {PERIOD_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {t(opt.key)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted" />
           </div>
 
-          {/* Right: Health pill */}
-          <div className="flex items-center gap-2">
-            {dashboardQuery.isFetching && !dashboardQuery.isLoading && (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-400" />
-            )}
-            {report && (
-              <button
-                type="button"
-                onClick={() => setHealthOpen(true)}
-                className="inline-flex items-center gap-2 rounded border border-slate-700/80 bg-[#0b0f12] py-0.5 pr-1 pl-2.5 text-xs transition hover:border-emerald-500/60"
-              >
-                <span className="font-semibold text-slate-300">Health</span>
-                <span
-                  className={`rounded px-3 py-0.5 text-[11px] font-bold tracking-wide ${
-                    report.health.status === "OK"
-                      ? "bg-[#b7e4c7] text-[#092112]"
-                      : "bg-rose-400/90 text-rose-950"
-                  }`}
-                >
-                  {report.health.status}
-                </span>
-              </button>
-            )}
-          </div>
+          {/* Custom Date Inputs — only shown when Custom is selected */}
+          {period === "custom" && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <input
+                type="date"
+                aria-label="Custom start date"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="rounded-full border border-hairline-strong bg-surface px-3 py-1 text-xs text-ink tabular-nums focus:border-accent focus:outline-none"
+              />
+              <span className="text-xs text-subtle">–</span>
+              <input
+                type="date"
+                aria-label="Custom end date"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="rounded-full border border-hairline-strong bg-surface px-3 py-1 text-xs text-ink tabular-nums focus:border-accent focus:outline-none"
+              />
+            </div>
+          )}
+
+          {dashboardQuery.isFetching && !dashboardQuery.isLoading && (
+            <RefreshCw className="h-3.5 w-3.5 animate-spin text-muted" />
+          )}
         </div>
+
+        {/* Right: Subtle USD/COP Rate Pill */}
+        {report && (
+          <button
+            type="button"
+            onClick={() => setFxOpen(true)}
+            className="inline-flex items-center gap-2 rounded-full border border-hairline bg-surface px-3.5 py-1.5 text-xs transition hover:border-hairline-strong"
+          >
+            <span className="text-muted">USD/COP</span>
+            <span className="font-semibold text-ink tabular-nums">
+              {fmt.fxRate(report.fx.rate)}
+            </span>
+            {report.fx.is_manual_override && (
+              <span className="rounded-full bg-info-soft px-1.5 py-0.5 text-[10px] font-medium text-info">
+                Manual
+              </span>
+            )}
+            {report.fx.is_stale && (
+              <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                Stale
+              </span>
+            )}
+          </button>
+        )}
       </div>
+
+      {/* Calm Integrity Alert Banner — only rendered if an integrity check fails */}
+      {report && report.health.status !== "OK" && (
+        <button
+          type="button"
+          onClick={() => setHealthOpen(true)}
+          className="flex w-full items-center justify-between gap-3 rounded-xl border border-expense/30 bg-expense-soft px-4 py-2.5 text-left text-xs text-expense transition hover:border-expense/50"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              <strong className="font-semibold">{t("dash.integrityWarning")}</strong>{" "}
+              {report.health.failing_check_count} check
+              {report.health.failing_check_count === 1 ? "" : "s"} require attention.
+            </span>
+          </span>
+          <span className="shrink-0 font-medium underline underline-offset-2">
+            {t("dash.inspect")}
+          </span>
+        </button>
+      )}
 
       {/* Loading / Error states */}
       {dashboardQuery.isLoading && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 9 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-60 animate-pulse rounded-lg border border-slate-800 bg-[#101518]"
+              className="h-64 animate-pulse rounded-xl border border-hairline bg-surface"
             />
           ))}
         </div>
@@ -199,7 +183,7 @@ export function DashboardPage() {
       {dashboardQuery.isError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-300"
+          className="flex items-center gap-2 rounded-xl border border-expense/30 bg-expense-soft p-4 text-sm text-expense"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>
@@ -210,9 +194,9 @@ export function DashboardPage() {
         </div>
       )}
 
-      {/* Exact 3x3 Dashboard Grid (lg:grid-cols-3 keeps 1280x800 tablet landscape locked in 3x3) */}
+      {/* Exact 3x3 Dashboard Grid (lg:grid-cols-3 keeps desktop & tablet landscape locked in 3x3) */}
       {report && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {/* Row 1 */}
           <CurrentPositionCard
             position={report.current_position}
@@ -222,18 +206,21 @@ export function DashboardPage() {
             isUpdatingFloor={floorMutation.isPending}
             isOffline={isOffline}
           />
-          <CategoryTableCard title="Spending by Category" rows={report.spending_by_category} />
-          <CategoryTableCard title="Income by Category" rows={report.income_by_category} />
+          <CategoryTableCard
+            title={t("dash.spendingByCategory")}
+            rows={report.spending_by_category}
+          />
+          <CategoryTableCard title={t("dash.incomeByCategory")} rows={report.income_by_category} />
 
           {/* Row 2 */}
           <NetWorthEvolutionChart points={report.net_worth_evolution} />
           <CategoryBreakdownChart
-            title="Spending Breakdown"
+            title={t("dash.spendingBreakdown")}
             rows={report.spending_by_category}
             variant="spending"
           />
           <CategoryBreakdownChart
-            title="Income Breakdown"
+            title={t("dash.incomeBreakdown")}
             rows={report.income_by_category}
             variant="income"
           />

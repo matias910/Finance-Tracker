@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   clampPctForCss,
   formatCop,
+  formatDate,
   formatFxRate,
   formatMoney,
   formatPct,
   formatUsd,
   isNegativeMoney,
   isZeroMoney,
+  MASKED_AMOUNT,
 } from "../money";
 
 describe("string-only money formatters", () => {
@@ -42,5 +44,14 @@ describe("string-only money formatters", () => {
     expect(clampPctForCss("125.00")).toBe("100%");
     expect(clampPctForCss("-5.00")).toBe("0%");
     expect(clampPctForCss("42.50")).toBe("42.50%");
+  });
+
+  it("supports dot number separators, date formatting, and discreet masking", () => {
+    expect(formatCop("12500000.00", { numberFormat: "dot" })).toBe("$12.500.000");
+    expect(formatUsd("1234.50", { numberFormat: "dot" })).toBe("$1.234,50");
+    expect(formatCop("12500000.00", { masked: true })).toBe(MASKED_AMOUNT);
+    expect(formatMoney("250.50", "USD", { masked: true })).toBe(MASKED_AMOUNT);
+    expect(formatDate("2026-12-30", "YYYY-MM-DD")).toBe("2026-12-30");
+    expect(formatDate("2026-12-30", "DD/MM/YYYY")).toBe("30/12/2026");
   });
 });

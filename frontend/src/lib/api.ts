@@ -13,10 +13,13 @@ import type {
   OverviewGranularity,
   PaginatedResponse,
   PeriodPreset,
+  SheetsStatusResponse,
+  SheetsTestPingResponse,
   SyncVersionResponse,
   Transaction,
   TransactionCategories,
   TransactionWritePayload,
+  UiImportReport,
 } from "./types";
 
 export class ApiError extends Error {
@@ -168,6 +171,12 @@ export const api = {
   login: (username: string, password: string) =>
     apiFetch<AuthUser>("/api/auth/login/", { method: "POST", body: { username, password } }),
   logout: () => apiFetch<{ detail: string }>("/api/auth/logout/", { method: "POST" }),
+  changePassword: (payload: {
+    current_password: string;
+    new_password: string;
+    confirm_password: string;
+  }) =>
+    apiFetch<{ detail: string }>("/api/auth/change-password/", { method: "POST", body: payload }),
 
   // Dashboard, Health & Settings
   dashboard: (params: {
@@ -238,4 +247,39 @@ export const api = {
 
   // Live Sync
   syncVersion: () => apiFetch<SyncVersionResponse>("/api/sync-version/"),
+
+  // Import (2-step dry-run / commit)
+  importData: async (file: File, dryRun: boolean): Promise<UiImportReport> => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      throw new ApiError(0, "Offline — changes require a network connection.");
+    }
+    const headers: Record<string, string> = { Accept: "application/json" };
+    const csrfToken = await ensureCsrfCookie();
+    if (csrfToken) {
+      headers["X-CSRFToken"] = csrfToken;
+    }
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch(`/api/import/?dry_run=${dryRun ? "true" : "false"}`, {
+      method: "POST",
+      credentials: "include",
+      headers,
+      body: form,
+    });
+    let data: unknown = null;
+    const contentType = response.headers.get("content-type") ?? "";
+    if (contentType.includes("application/json")) {
+      data = await response.json();
+    }
+    if (!response.ok) {
+      const parsed = parseErrorPayload(response.status, data);
+      throw new ApiError(response.status, parsed.detail, parsed.fieldErrors);
+    }
+    return data as UiImportReport;
+  },
+
+  // Google Sheets Mirror Integration
+  sheetsStatus: () => apiFetch<SheetsStatusResponse>("/api/integrations/sheets-status/"),
+  sheetsTestPing: () =>
+    apiFetch<SheetsTestPingResponse>("/api/integrations/sheets-test/", { method: "POST" }),
 };

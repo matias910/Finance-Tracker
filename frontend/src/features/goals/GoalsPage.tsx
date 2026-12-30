@@ -3,15 +3,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { api, ApiError } from "../../lib/api";
-import { clampPctForCss, formatMoney, formatPct, isZeroMoney } from "../../lib/money";
+import { useFormatters } from "../../lib/appSettings";
+import { useT } from "../../lib/i18n";
+import { clampPctForCss, isZeroMoney } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
-import { useOnlineStatus } from "../../lib/useOnlineStatus";
 import type { Currency, GoalMetrics, GoalWritePayload } from "../../lib/types";
+import { useIsMobile } from "../../lib/useIsMobile";
+import { useOnlineStatus } from "../../lib/useOnlineStatus";
 
 export function GoalsPage() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
   const isOffline = !isOnline;
+  const isMobile = useIsMobile();
+  const fmt = useFormatters();
+  const t = useT();
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<GoalMetrics | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -100,190 +107,292 @@ export function GoalsPage() {
   };
 
   const goals = goalsQuery.data ?? [];
+  const activeCount = goals.filter((g) => !isZeroMoney(g.remaining)).length;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-slate-100">Goals</h1>
-          <p className="text-xs text-slate-400">
-            All active and completed savings goals in their native currency (COP or USD).
-          </p>
-        </div>
+        <p className="text-xs text-muted tabular-nums">
+          {goalsQuery.isLoading
+            ? "Loading..."
+            : `${goals.length} ${goals.length === 1 ? "goal" : "goals"} · ${activeCount} active`}
+        </p>
         <button
           type="button"
           disabled={isOffline}
           title={isOffline ? "Available when online" : "Create new goal"}
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-medium text-white transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           <Plus className="h-3.5 w-3.5" />
-          New Goal
+          {t("goal.newGoal")}
         </button>
       </div>
 
       {actionError && (
         <div
           role="alert"
-          className="flex items-center justify-between rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300"
+          className="flex items-center justify-between rounded-xl border border-expense/30 bg-expense-soft px-4 py-2.5 text-xs text-expense"
         >
           <span>{actionError}</span>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            className="text-rose-200 hover:text-white"
-          >
+          <button type="button" onClick={() => setActionError(null)} className="hover:opacity-75">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-slate-800 bg-[#101518]">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-slate-800 bg-[#141b1f] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <th className="px-3 py-2.5 text-left">Goal</th>
-                <th className="px-3 py-2.5 text-center">Currency</th>
-                <th className="px-3 py-2.5 text-right">Target</th>
-                <th className="px-3 py-2.5 text-right">Reserved</th>
-                <th className="px-3 py-2.5 text-right">Spent</th>
-                <th className="px-3 py-2.5 text-right">Progress</th>
-                <th className="px-3 py-2.5 text-right">Remaining</th>
-                <th className="px-3 py-2.5 text-center">%</th>
-                <th className="px-3 py-2.5 text-center">Deadline</th>
-                <th className="px-3 py-2.5 text-right">Req. Monthly</th>
-                <th className="px-3 py-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/60">
-              {goalsQuery.isLoading && (
-                <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-slate-400">
-                    Loading goals...
-                  </td>
-                </tr>
-              )}
+      {/* Mobile Stacked Cards (< md) OR Desktop Table (md+) */}
+      {isMobile ? (
+        <div className="space-y-3">
+          {goalsQuery.isLoading && (
+            <div className="rounded-xl border border-hairline bg-surface px-4 py-8 text-center text-xs text-muted">
+              Loading goals...
+            </div>
+          )}
 
-              {goals.map((goal) => {
-                const completed = isZeroMoney(goal.remaining);
-                return (
-                  <tr
-                    key={goal.id}
-                    className={`transition hover:bg-slate-800/30 ${
-                      completed ? "text-slate-400" : "text-slate-200"
-                    }`}
-                  >
-                    <td className="px-3 py-2.5 font-semibold">
-                      <span className="inline-flex items-center gap-1.5">
-                        {completed && (
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                        )}
-                        {goal.name}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-center">
+          {goals.map((goal) => {
+            const completed = isZeroMoney(goal.remaining);
+            return (
+              <div
+                key={goal.id}
+                className={`rounded-xl border border-hairline bg-surface p-4 ${
+                  completed ? "opacity-75" : ""
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      {completed && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-positive" />}
+                      <h3 className="truncate text-sm font-semibold text-ink">{goal.name}</h3>
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 text-[11px] text-muted tabular-nums">
+                      <span>{fmt.date(goal.deadline)}</span>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        className={`rounded px-1.5 py-0.2 text-[10px] font-semibold ${
                           goal.currency === "USD"
-                            ? "bg-blue-500/15 text-blue-300"
-                            : "bg-emerald-500/15 text-emerald-300"
+                            ? "bg-info-soft text-info"
+                            : "bg-accent-soft text-positive"
                         }`}
                       >
                         {goal.currency}
                       </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
-                      {formatMoney(goal.target_amount, goal.currency)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
-                      {formatMoney(goal.reserved, goal.currency)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
-                      {formatMoney(goal.spent, goal.currency)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-emerald-300 tabular-nums">
-                      {formatMoney(goal.progress, goal.currency)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
-                      {formatMoney(goal.remaining, goal.currency)}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <div className="flex flex-col items-center gap-1">
-                        <div className="h-2 w-16 overflow-hidden rounded-sm bg-slate-700">
-                          <div
-                            className="h-full bg-emerald-400"
-                            style={{ width: clampPctForCss(goal.progress_pct) }}
-                          />
-                        </div>
-                        <span className="text-[10px] text-slate-400 tabular-nums">
-                          {formatPct(goal.progress_pct, 1)}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-center text-slate-400 tabular-nums">
-                      {goal.deadline}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-slate-100 tabular-nums">
-                      {formatMoney(goal.req_monthly, goal.currency)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={isOffline}
-                          title={isOffline ? "Available when online" : "Edit goal"}
-                          onClick={() => openEdit(goal)}
-                          aria-label={`Edit goal ${goal.name}`}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isOffline}
-                          title={isOffline ? "Available when online" : "Delete goal"}
-                          onClick={() => deleteMutation.mutate(goal.id)}
-                          aria-label={`Delete goal ${goal.name}`}
-                          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-rose-400 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-positive tabular-nums">
+                    {fmt.pct(goal.progress_pct, 1)}
+                  </span>
+                </div>
+
+                {/* Slim Emerald Progress Bar */}
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-track">
+                  <div
+                    className="h-full rounded-full bg-accent transition-all"
+                    style={{ width: clampPctForCss(goal.progress_pct) }}
+                  />
+                </div>
+
+                {/* Reserved / Target / Remaining */}
+                <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+                  <div>
+                    <div className="text-subtle">Reserved</div>
+                    <div className="mt-0.5 font-medium text-ink tabular-nums">
+                      {fmt.money(goal.reserved, goal.currency)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-subtle">Target</div>
+                    <div className="mt-0.5 font-medium text-ink tabular-nums">
+                      {fmt.money(goal.target_amount, goal.currency)}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-subtle">Remaining</div>
+                    <div className="mt-0.5 font-medium text-ink tabular-nums">
+                      {fmt.money(goal.remaining, goal.currency)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between border-t border-hairline pt-2.5 text-[11px] text-muted">
+                  <span className="tabular-nums">
+                    Req. Monthly:{" "}
+                    <strong className="font-semibold text-ink">
+                      {fmt.money(goal.req_monthly, goal.currency)}
+                    </strong>
+                  </span>
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={isOffline}
+                      onClick={() => openEdit(goal)}
+                      aria-label={`Edit goal ${goal.name}`}
+                      className="rounded p-1 text-muted hover:bg-surface-hover hover:text-accent disabled:opacity-35"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isOffline}
+                      onClick={() => deleteMutation.mutate(goal.id)}
+                      aria-label={`Delete goal ${goal.name}`}
+                      className="rounded p-1 text-muted hover:bg-surface-hover hover:text-expense disabled:opacity-35"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-hairline bg-surface-2/60 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
+                  <th className="px-4 py-3 text-left">Goal</th>
+                  <th className="px-3 py-3 text-center">Currency</th>
+                  <th className="px-3 py-3 text-right">Target</th>
+                  <th className="px-3 py-3 text-right">Reserved</th>
+                  <th className="px-3 py-3 text-right">Spent</th>
+                  <th className="px-3 py-3 text-right">Progress</th>
+                  <th className="px-3 py-3 text-right">Remaining</th>
+                  <th className="px-3 py-3 text-center">%</th>
+                  <th className="px-3 py-3 text-center">Deadline</th>
+                  <th className="px-3 py-3 text-right">Req. Monthly</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {goalsQuery.isLoading && (
+                  <tr>
+                    <td colSpan={11} className="px-4 py-10 text-center text-muted">
+                      Loading goals...
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                )}
+
+                {goals.map((goal) => {
+                  const completed = isZeroMoney(goal.remaining);
+                  return (
+                    <tr
+                      key={goal.id}
+                      className={`transition hover:bg-surface-hover/50 ${
+                        completed ? "text-muted" : "text-ink"
+                      }`}
+                    >
+                      <td className="px-4 py-3 font-medium">
+                        <span className="inline-flex items-center gap-1.5">
+                          {completed && (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-positive" />
+                          )}
+                          {goal.name}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            goal.currency === "USD"
+                              ? "bg-info-soft text-info"
+                              : "bg-accent-soft text-positive"
+                          }`}
+                        >
+                          {goal.currency}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {fmt.money(goal.target_amount, goal.currency)}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {fmt.money(goal.reserved, goal.currency)}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {fmt.money(goal.spent, goal.currency)}
+                      </td>
+                      <td className="px-3 py-3 text-right font-semibold text-positive tabular-nums">
+                        {fmt.money(goal.progress, goal.currency)}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {fmt.money(goal.remaining, goal.currency)}
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex flex-col items-center gap-1">
+                          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-track">
+                            <div
+                              className="h-full rounded-full bg-accent"
+                              style={{ width: clampPctForCss(goal.progress_pct) }}
+                            />
+                          </div>
+                          <span className="text-[10px] text-muted tabular-nums">
+                            {fmt.pct(goal.progress_pct, 1)}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-center text-muted tabular-nums">
+                        {fmt.date(goal.deadline)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right font-semibold text-ink tabular-nums">
+                        {fmt.money(goal.req_monthly, goal.currency)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isOffline}
+                            title={isOffline ? "Available when online" : "Edit goal"}
+                            onClick={() => openEdit(goal)}
+                            aria-label={`Edit goal ${goal.name}`}
+                            className="rounded p-1.5 text-muted transition hover:bg-surface-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isOffline}
+                            title={isOffline ? "Available when online" : "Delete goal"}
+                            onClick={() => deleteMutation.mutate(goal.id)}
+                            aria-label={`Delete goal ${goal.name}`}
+                            className="rounded p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-xl border border-slate-700 bg-[#111619] p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-base font-semibold text-slate-100">
+          <div className="w-full max-w-md rounded-xl border border-hairline-strong bg-surface p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-hairline pb-3">
+              <h2 className="text-base font-semibold text-ink">
                 {editing ? "Edit Goal" : "New Goal"}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
                 aria-label="Close goal modal"
-                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3 text-xs">
+            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
               <div>
-                <label className="mb-1 block text-slate-400" htmlFor="goal-name">
+                <label className="mb-1 block text-muted" htmlFor="goal-name">
                   Goal Name
                 </label>
                 <input
@@ -292,13 +401,13 @@ export function GoalsPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-slate-400" htmlFor="goal-target">
+                  <label className="mb-1 block text-muted" htmlFor="goal-target">
                     Target Amount
                   </label>
                   <input
@@ -308,19 +417,19 @@ export function GoalsPage() {
                     required
                     value={targetAmount}
                     onChange={(e) => setTargetAmount(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-slate-400" htmlFor="goal-currency">
+                  <label className="mb-1 block text-muted" htmlFor="goal-currency">
                     Currency
                   </label>
                   <select
                     id="goal-currency"
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value as Currency)}
-                    className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
                   >
                     <option value="COP">COP</option>
                     <option value="USD">USD</option>
@@ -329,7 +438,7 @@ export function GoalsPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-slate-400" htmlFor="goal-deadline">
+                <label className="mb-1 block text-muted" htmlFor="goal-deadline">
                   Deadline
                 </label>
                 <input
@@ -338,14 +447,14 @@ export function GoalsPage() {
                   required
                   value={deadline}
                   onChange={(e) => setDeadline(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#0b0f12] px-3 py-2 text-slate-100 tabular-nums focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
                 />
               </div>
 
               {formError && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
+                  className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
                 >
                   {formError}
                 </div>
@@ -355,14 +464,14 @@ export function GoalsPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-700 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800"
+                  className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted hover:bg-surface-hover hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                  className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white hover:bg-accent-hover disabled:opacity-50"
                 >
                   {editing ? "Save Changes" : "Create Goal"}
                 </button>
