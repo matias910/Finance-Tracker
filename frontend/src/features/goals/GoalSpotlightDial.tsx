@@ -1,3 +1,4 @@
+import { CelebrationBurst } from "../../components/motion";
 import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
 import { useFormatters } from "../../lib/appSettings";
 import { GOAL_COLOR_MAP, type GoalColorTokens } from "../../lib/goalCustomization";
@@ -8,6 +9,8 @@ import type { GoalMetrics } from "../../lib/types";
 interface GoalSpotlightDialProps {
   goal: GoalMetrics;
   color: GoalColorTokens;
+  celebrating?: boolean;
+  onCelebrationComplete?: () => void;
 }
 
 const CX = 140;
@@ -35,7 +38,12 @@ const TICKS = Array.from({ length: TICK_COUNT }, (_, idx) => {
   };
 });
 
-export function GoalSpotlightDial({ goal, color }: GoalSpotlightDialProps) {
+export function GoalSpotlightDial({
+  goal,
+  color,
+  celebrating = false,
+  onCelebrationComplete,
+}: GoalSpotlightDialProps) {
   const fmt = useFormatters();
   const t = useT();
 
@@ -50,9 +58,10 @@ export function GoalSpotlightDial({ goal, color }: GoalSpotlightDialProps) {
 
   return (
     <div className="relative mx-auto flex w-full max-w-[296px] flex-col items-center justify-center select-none">
+      <CelebrationBurst active={celebrating} onComplete={onCelebrationComplete} />
       <svg
         viewBox="0 0 280 248"
-        className="h-auto w-full overflow-visible"
+        className="relative z-10 h-auto w-full overflow-visible"
         role="img"
         aria-label={`${goal.name} ${fmt.pct(goal.progress_pct, 1)}`}
       >
@@ -101,39 +110,41 @@ export function GoalSpotlightDial({ goal, color }: GoalSpotlightDialProps) {
           strokeDashoffset={dashOffset}
           strokeLinecap="round"
           transform={`rotate(${START_ANGLE} ${CX} ${CY})`}
-          className={`${dialTone.arcStrokeClass} transition-[stroke-dashoffset,stroke,opacity] duration-500 ease-[var(--ease-emphasized)] ${
+          className={`${dialTone.arcStrokeClass} transition-[stroke-dashoffset,stroke,opacity] duration-[700ms] ease-[var(--ease-emphasized)] ${
             hasProgress ? "opacity-100" : "opacity-0"
           }`}
         />
 
-        {/* Orbiting tip node (rotates around dial origin along the bezel) */}
-        <g
-          aria-hidden="true"
-          style={{
-            transform: `rotate(${tipAngle}deg)`,
-            transformOrigin: `${CX}px ${CY}px`,
-          }}
-          className={`transition-[transform,opacity] duration-500 ease-[var(--ease-emphasized)] ${
-            hasProgress ? "opacity-100" : "opacity-0"
-          }`}
-        >
-          <circle
-            cx={CX + RADIUS}
-            cy={CY}
-            r={9.5}
-            className={`${dialTone.glowFillClass} transition-colors duration-300`}
-          />
-          <circle
-            cx={CX + RADIUS}
-            cy={CY}
-            r={4.25}
-            className={`${dialTone.tipFillClass} transition-colors duration-300`}
-          />
-        </g>
+        {/* Orbiting luminous comet-tip node (explicitly pinned to dial center CX, CY) */}
+        {hasProgress && (
+          <g
+            aria-hidden="true"
+            data-testid="spotlight-comet-tip"
+            style={{
+              transform: `rotate(${tipAngle}deg)`,
+              transformOrigin: `${CX}px ${CY}px`,
+            }}
+            className="transition-[transform,opacity] duration-[700ms] ease-[var(--ease-emphasized)]"
+          >
+            <circle
+              cx={CX + RADIUS}
+              cy={CY}
+              r={10.5}
+              className={`${dialTone.glowFillClass} transition-colors duration-300`}
+            />
+            <circle
+              cx={CX + RADIUS}
+              cy={CY}
+              r={4.25}
+              className={`${dialTone.tipFillClass} transition-colors duration-300`}
+            />
+            <circle cx={CX + RADIUS} cy={CY} r={1.8} fill="rgba(255,255,255,0.92)" />
+          </g>
+        )}
       </svg>
 
       {/* Center hero readout */}
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-5 text-center">
+      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center pt-5 text-center">
         <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-subtle">
           {completed ? t("goal.achieved") : t("goal.progress")}
         </span>
@@ -141,7 +152,7 @@ export function GoalSpotlightDial({ goal, color }: GoalSpotlightDialProps) {
           data-testid="spotlight-dial-progress"
           className="mt-1 px-4 text-2xl font-semibold tracking-tight text-ink tabular-nums sm:text-[28px]"
         >
-          <MoneyDisplay value={fmt.money(goal.progress, goal.currency)} />
+          <MoneyDisplay value={fmt.money(goal.progress, goal.currency)} animate />
         </div>
         <div className="mt-1 text-xs text-muted tabular-nums">
           {t("goal.of")}{" "}

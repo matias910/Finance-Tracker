@@ -24,12 +24,17 @@ import {
 } from "../../features/transactions/quickLogContext";
 import { api } from "../../lib/api";
 import { useAppSettings } from "../../lib/appSettings";
+import { haptics } from "../../lib/haptics";
 import { useT, type TranslationKey } from "../../lib/i18n";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { FxTransferPayload, TransactionWritePayload } from "../../lib/types";
 import { useLiveSync } from "../../lib/useLiveSync";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
-import { useAnimatedPresence } from "../motion";
+import {
+  TransactionFeedbackProvider,
+  useAnimatedPresence,
+  useTransactionFeedback,
+} from "../motion";
 import { BrandMark } from "../ui/BrandMark";
 
 const PRIMARY_NAV: {
@@ -67,6 +72,14 @@ function shouldShowQuickLogFab(pathname: string): boolean {
 }
 
 export function AppShell() {
+  return (
+    <TransactionFeedbackProvider>
+      <AppShellContent />
+    </TransactionFeedbackProvider>
+  );
+}
+
+function AppShellContent() {
   const { user } = useAuth();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -74,6 +87,7 @@ export function AppShell() {
   const isOffline = !isOnline;
   const { discreetMode, toggleDiscreetMode, sidebarCollapsed, toggleSidebarCollapsed } =
     useAppSettings();
+  const { emitTransaction, emitFxTransfer } = useTransactionFeedback();
   const t = useT();
 
   useLiveSync();
@@ -177,12 +191,18 @@ export function AppShell() {
 
   const createTxnMutation = useMutation({
     mutationFn: (payload: TransactionWritePayload) => api.createTransaction(payload),
-    onSuccess: () => invalidateFinanceData(queryClient),
+    onSuccess: (created) => {
+      emitTransaction(created, goalsQuery.data);
+      return invalidateFinanceData(queryClient);
+    },
   });
 
   const createFxTransferMutation = useMutation({
     mutationFn: (payload: FxTransferPayload) => api.createFxTransfer(payload),
-    onSuccess: () => invalidateFinanceData(queryClient),
+    onSuccess: (result) => {
+      emitFxTransfer(result, goalsQuery.data);
+      return invalidateFinanceData(queryClient);
+    },
   });
 
   const titleKey = getPageTitleKey(location.pathname);
@@ -356,10 +376,13 @@ export function AppShell() {
                 {showQuickLogFab && (
                   <button
                     type="button"
-                    onClick={() => openQuickLog()}
+                    onClick={() => {
+                      haptics.tap();
+                      openQuickLog();
+                    }}
                     disabled={isOffline}
                     title={isOffline ? t("nav.offlineTitle") : `${t("nav.quickLog")} (N)`}
-                    className="mr-1 hidden items-center gap-2 rounded-full bg-[#111315] px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_2px_10px_rgba(15,23,42,0.18)] transition hover:bg-[#1e2226] active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none dark:bg-[#F3F4F6] dark:text-[#0B0D0F] dark:shadow-[0_2px_12px_rgba(0,0,0,0.28)] dark:hover:bg-white lg:inline-flex"
+                    className="mr-1 hidden items-center gap-2 rounded-full bg-[#111315] px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_2px_10px_rgba(15,23,42,0.18)] transition-[background-color,transform] hover:bg-[#1e2226] active:scale-[0.975] disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none dark:bg-[#F3F4F6] dark:text-[#0B0D0F] dark:shadow-[0_2px_12px_rgba(0,0,0,0.28)] dark:hover:bg-white lg:inline-flex"
                   >
                     <Plus className="h-3.5 w-3.5 stroke-[2.25]" />
                     <span>{t("nav.quickLogShort")}</span>
@@ -433,11 +456,14 @@ export function AppShell() {
         {fabPresence.mounted && (
           <button
             type="button"
-            onClick={() => openQuickLog()}
+            onClick={() => {
+              haptics.tap();
+              openQuickLog();
+            }}
             disabled={isOffline}
             aria-label={isOffline ? t("nav.quickLogOffline") : t("nav.quickLog")}
             title={isOffline ? t("nav.offlineTitle") : t("nav.quickLog")}
-            className={`fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--accent)_34%,transparent)] transition-[transform,opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] hover:scale-[1.03] hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7 lg:hidden ${
+            className={`fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-40 flex h-13 w-13 items-center justify-center rounded-full bg-accent text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--accent)_34%,transparent)] transition-[transform,opacity,background-color] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] hover:scale-[1.03] hover:bg-accent-hover active:scale-[0.975] disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none disabled:hover:scale-100 sm:right-7 sm:bottom-7 lg:hidden ${
               fabPresence.state === "open"
                 ? "scale-100 opacity-100"
                 : "pointer-events-none scale-75 opacity-0"

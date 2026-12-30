@@ -325,6 +325,14 @@ const EN = {
   "common.delete": "Delete",
   "common.offlineDisabled": "Available when online",
   "common.loading": "Loading...",
+
+  // Transaction Feedback Pill (M7.5b)
+  "feedback.incomeLogged": "Income logged",
+  "feedback.expenseLogged": "Expense logged",
+  "feedback.transferLogged": "Transfer completed",
+  "feedback.fxLogged": "FX conversion logged",
+  "feedback.goalFunded": "Goal updated",
+  "feedback.dismiss": "Dismiss notification",
 } as const;
 
 export type TranslationKey = keyof typeof EN;
@@ -652,6 +660,14 @@ const ES: Record<TranslationKey, string> = {
   "common.delete": "Eliminar",
   "common.offlineDisabled": "Disponible con conexión",
   "common.loading": "Cargando...",
+
+  // Transaction Feedback Pill (M7.5b)
+  "feedback.incomeLogged": "Ingreso registrado",
+  "feedback.expenseLogged": "Gasto registrado",
+  "feedback.transferLogged": "Transferencia registrada",
+  "feedback.fxLogged": "Conversión FX registrada",
+  "feedback.goalFunded": "Meta actualizada",
+  "feedback.dismiss": "Cerrar notificación",
 };
 
 const DICTIONARIES: Record<LanguagePreference, Record<TranslationKey, string>> = {

@@ -15,11 +15,18 @@ import {
   X,
 } from "lucide-react";
 
-import { Collapsible, ModalPortal, useAnimatedPresence } from "../../components/motion";
+import {
+  Collapsible,
+  ModalPortal,
+  useAnimatedPresence,
+  useTransactionFeedback,
+} from "../../components/motion";
 import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { api } from "../../lib/api";
 import { useAppSettings, useFormatters, type LanguagePreference } from "../../lib/appSettings";
 import { getCategoryIconBadge } from "../../lib/categoryIcons";
+import { haptics } from "../../lib/haptics";
 import { useT, type TranslationKey } from "../../lib/i18n";
 import { isNegativeMoney, isZeroMoney, MASKED_AMOUNT } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
@@ -222,6 +229,7 @@ export function TransactionsPage() {
   const fmt = useFormatters();
   const { language } = useAppSettings();
   const t = useT();
+  const { emitTransaction, emitFxTransfer, recentTransactionId } = useTransactionFeedback();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab: "ledger" | "scheduled" =
     searchParams.get("tab") === "scheduled" ? "scheduled" : "ledger";
@@ -355,7 +363,10 @@ export function TransactionsPage() {
 
   const createMutation = useMutation({
     mutationFn: (payload: TransactionWritePayload) => api.createTransaction(payload),
-    onSuccess: () => invalidateFinanceData(queryClient),
+    onSuccess: (created) => {
+      emitTransaction(created, goalsQuery.data);
+      return invalidateFinanceData(queryClient);
+    },
   });
 
   const updateMutation = useMutation({
@@ -375,7 +386,10 @@ export function TransactionsPage() {
 
   const fxTransferMutation = useMutation({
     mutationFn: (payload: FxTransferPayload) => api.createFxTransfer(payload),
-    onSuccess: () => invalidateFinanceData(queryClient),
+    onSuccess: (result) => {
+      emitFxTransfer(result, goalsQuery.data);
+      return invalidateFinanceData(queryClient);
+    },
   });
 
   const resetFilters = () => {
@@ -512,39 +526,26 @@ export function TransactionsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 py-0.5">
         <div className="flex items-center gap-3">
           {/* Segmented Ledger | Scheduled Switcher */}
-          <div
+          <SegmentedControl
             role="tablist"
-            aria-label="Transactions view"
-            className="glass-segment-track inline-flex items-center rounded-full p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "ledger"}
-              onClick={() => handleTabChange("ledger")}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                activeTab === "ledger" ? "glass-segment-active" : "text-muted hover:text-ink"
-              }`}
-            >
-              {t("txn.tab.ledger")}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "scheduled"}
-              onClick={() => handleTabChange("scheduled")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                activeTab === "scheduled" ? "glass-segment-active" : "text-muted hover:text-ink"
-              }`}
-            >
-              <span>{t("txn.tab.scheduled")}</span>
-              {pendingScheduledCount > 0 && (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white tabular-nums">
-                  {pendingScheduledCount}
-                </span>
-              )}
-            </button>
-          </div>
+            ariaLabel="Transactions view"
+            size="md"
+            value={activeTab}
+            onChange={handleTabChange}
+            options={[
+              { value: "ledger", label: t("txn.tab.ledger") },
+              {
+                value: "scheduled",
+                label: t("txn.tab.scheduled"),
+                badge:
+                  pendingScheduledCount > 0 ? (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white tabular-nums">
+                      {pendingScheduledCount}
+                    </span>
+                  ) : undefined,
+              },
+            ]}
+          />
 
           {activeTab === "ledger" && (
             <p className="text-xs font-medium text-muted tabular-nums">
@@ -558,41 +559,35 @@ export function TransactionsPage() {
         {activeTab === "ledger" ? (
           <div className="flex flex-wrap items-center gap-2">
             {/* Statement | Table View Switcher */}
-            <div
+            <SegmentedControl
               role="group"
-              aria-label="Ledger layout mode"
-              className="glass-segment-track inline-flex items-center rounded-full p-1"
-            >
-              <button
-                type="button"
-                aria-pressed={viewMode === "statement"}
-                onClick={() => handleViewModeChange("statement")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                  viewMode === "statement" ? "glass-segment-active" : "text-muted hover:text-ink"
-                }`}
-              >
-                <FileText className="h-3.5 w-3.5" />
-                <span>{t("txn.view.statement")}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === "table"}
-                onClick={() => handleViewModeChange("table")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                  viewMode === "table" ? "glass-segment-active" : "text-muted hover:text-ink"
-                }`}
-              >
-                <Table2 className="h-3.5 w-3.5" />
-                <span>{t("txn.view.table")}</span>
-              </button>
-            </div>
+              ariaLabel="Ledger layout mode"
+              size="md"
+              value={viewMode}
+              onChange={handleViewModeChange}
+              options={[
+                {
+                  value: "statement",
+                  label: t("txn.view.statement"),
+                  icon: <FileText className="h-3.5 w-3.5" />,
+                },
+                {
+                  value: "table",
+                  label: t("txn.view.table"),
+                  icon: <Table2 className="h-3.5 w-3.5" />,
+                },
+              ]}
+            />
 
             <button
               type="button"
               disabled={isOffline}
               title={isOffline ? "Available when online" : "Create linked FX conversion"}
-              onClick={() => setFxModalOpen(true)}
-              className="glass-segment-track inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-white/[0.08] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+              onClick={() => {
+                haptics.tap();
+                setFxModalOpen(true);
+              }}
+              className="glass-segment-track inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-ink transition-[background-color,transform] hover:bg-white/[0.08] active:scale-[0.975] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ArrowLeftRight className="h-3.5 w-3.5 text-info" />
               {t("txn.fxTransfer")}
@@ -602,10 +597,11 @@ export function TransactionsPage() {
               disabled={isOffline}
               title={isOffline ? t("common.offlineDisabled") : t("txn.newTransaction")}
               onClick={() => {
+                haptics.tap();
                 setEditingTxn(null);
                 setFormOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition-[background-color,transform] hover:bg-accent-hover active:scale-[0.975] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Plus className="h-3.5 w-3.5" />
               {t("txn.newTransaction")}
@@ -616,8 +612,11 @@ export function TransactionsPage() {
             type="button"
             disabled={isOffline}
             title={isOffline ? t("common.offlineDisabled") : t("sched.newRule")}
-            onClick={() => setScheduledModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+            onClick={() => {
+              haptics.tap();
+              setScheduledModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition-[background-color,transform] hover:bg-accent-hover active:scale-[0.975] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             {t("sched.newRule")}
@@ -1007,6 +1006,8 @@ export function TransactionsPage() {
                                     }
                                   }}
                                   className={`relative flex w-full items-center gap-3 px-4 py-3 text-left transition-[background-color,transform] duration-150 active:scale-[0.985] sm:px-5 ${
+                                    recentTransactionId === txn.id ? "txn-row-landing-sheen" : ""
+                                  } ${
                                     isSelected
                                       ? "lg:bg-surface-2 hover:bg-surface-2/80"
                                       : "hover:bg-surface-hover/55"

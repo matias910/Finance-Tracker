@@ -437,11 +437,11 @@
 @keyframes m3-page-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -506,7 +506,7 @@
 }
 
 .motion-page-enter {
-  animation: m3-page-enter 180ms var(--ease-decelerate) backwards;
+  animation: m3-page-enter var(--dur-med) var(--ease-decelerate) backwards;
 }
 
 .motion-card-enter {
@@ -542,6 +542,307 @@ html.theme-transitioning *::after {
 
 html.discreet-transitioning .tabular-nums {
   animation: m3-discreet-pulse 180ms var(--ease-decelerate) both;
+}
+
+/* M7.5b — Compositor-Only Signature Motion Keyframes */
+@keyframes m3-income-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  35% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -100%, 0);
+  }
+}
+
+@keyframes m3-income-spark {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.5);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--spark-x, 0px), -22px, 0) scale(1);
+  }
+}
+
+@keyframes m3-icon-transport {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(3px, 0, 0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes m3-icon-food {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes m3-icon-subscriptions {
+  0% {
+    opacity: 0.4;
+    transform: rotate(-360deg) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes m3-icon-personal {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes m3-sparkle-ring {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes m3-icon-health {
+  0% {
+    transform: scale(0.9);
+  }
+  28% {
+    transform: scale(1.14);
+  }
+  48% {
+    transform: scale(0.96);
+  }
+  72% {
+    transform: scale(1.09);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes m3-icon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes m3-route-glide {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -50%, 0) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(4px, -50%, 0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translate3d(38px, -50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0.7;
+    transform: translate3d(42px, -50%, 0) scale(0.85);
+  }
+}
+
+@keyframes m3-fx-flip {
+  0% {
+    opacity: 0;
+    transform: rotateY(-70deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes m3-goal-bar-sweep {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(var(--goal-bar-scale, 1));
+  }
+}
+
+@keyframes m3-specular-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-110%, 0, 0);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(110%, 0, 0);
+  }
+}
+
+@keyframes m3-digit-roll {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 52%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.feedback-income-sweep {
+  background: linear-gradient(0deg, transparent 0%, rgba(34, 176, 125, 0.22) 50%, transparent 100%);
+  animation: m3-income-sweep 750ms var(--ease-emphasized) forwards;
+}
+
+.feedback-spark {
+  animation: m3-income-spark 950ms var(--ease-decelerate) both;
+}
+
+.feedback-icon-transport {
+  animation: m3-icon-transport 450ms var(--ease-emphasized) both;
+}
+
+.feedback-icon-food {
+  animation: m3-icon-food 450ms var(--ease-emphasized) both;
+}
+
+.feedback-icon-subscriptions {
+  animation: m3-icon-subscriptions 450ms var(--ease-emphasized) both;
+}
+
+.feedback-icon-personal {
+  animation: m3-icon-personal 450ms var(--ease-emphasized) both;
+}
+
+.feedback-sparkle-ring {
+  animation: m3-sparkle-ring 520ms var(--ease-decelerate) forwards;
+}
+
+.feedback-icon-health {
+  animation: m3-icon-health 480ms var(--ease-emphasized) both;
+}
+
+.feedback-icon-default {
+  animation: m3-icon-pop 420ms var(--ease-emphasized) both;
+}
+
+.feedback-route-dot {
+  animation: m3-route-glide 780ms var(--ease-emphasized) both;
+}
+
+.feedback-fx-flip {
+  animation: m3-fx-flip 420ms var(--ease-emphasized) both;
+}
+
+.feedback-goal-bar {
+  transform-origin: left center;
+  animation: m3-goal-bar-sweep 620ms var(--ease-emphasized) both;
+}
+
+.txn-row-landing-sheen {
+  overflow: hidden;
+}
+
+.txn-row-landing-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 80%
+  );
+  animation: m3-specular-sweep 950ms var(--ease-emphasized) forwards;
+}
+
+.goal-milestone-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    110deg,
+    transparent 18%,
+    rgba(230, 198, 122, 0.24) 48%,
+    rgba(255, 255, 255, 0.22) 54%,
+    transparent 82%
+  );
+  animation: m3-specular-sweep 1050ms var(--ease-emphasized) forwards;
+}
+
+.money-digit-roll {
+  display: inline-block;
+  animation: m3-digit-roll 320ms var(--ease-emphasized) both;
+}
+
+.cap-bar-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.cap-bar-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.48) 50%,
+    transparent 100%
+  );
+  animation: m3-specular-sweep 1100ms var(--ease-emphasized) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

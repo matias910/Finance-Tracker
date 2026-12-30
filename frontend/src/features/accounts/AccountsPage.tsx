@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutList, Pencil, Plus, Trash2, WalletCards, X } from "lucide-react";
 
 import { ModalPortal, useAnimatedPresence } from "../../components/motion";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import {
   countAccountsByFilter,
   isObligationAccount,
@@ -12,6 +13,7 @@ import {
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getAccountTypeIconBadge } from "../../lib/categoryIcons";
+import { haptics } from "../../lib/haptics";
 import { useT, type TranslationKey } from "../../lib/i18n";
 import { isNegativeMoney } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
@@ -269,41 +271,34 @@ export function AccountsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div
+          <SegmentedControl
             role="group"
-            aria-label="Accounts view mode"
-            className="glass-segment-track inline-flex items-center rounded-full p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={viewMode === "wallet"}
-              onClick={() => handleSelectView("wallet")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                viewMode === "wallet" ? "glass-segment-active" : "text-muted hover:text-ink"
-              }`}
-            >
-              <WalletCards className="h-3.5 w-3.5" />
-              <span>{t("acc.view.wallet")}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === "list"}
-              onClick={() => handleSelectView("list")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                viewMode === "list" ? "glass-segment-active" : "text-muted hover:text-ink"
-              }`}
-            >
-              <LayoutList className="h-3.5 w-3.5" />
-              <span>{t("acc.view.list")}</span>
-            </button>
-          </div>
+            ariaLabel="Accounts view mode"
+            value={viewMode}
+            onChange={handleSelectView}
+            options={[
+              {
+                value: "wallet",
+                label: t("acc.view.wallet"),
+                icon: <WalletCards className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "list",
+                label: t("acc.view.list"),
+                icon: <LayoutList className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
 
           <button
             type="button"
             disabled={isOffline}
             title={isOffline ? t("common.offlineDisabled") : t("acc.newAccount")}
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+            onClick={() => {
+              haptics.tap();
+              openCreate();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition-[background-color,transform] hover:bg-accent-hover active:scale-[0.975] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             {t("acc.newAccount")}
@@ -350,7 +345,10 @@ export function AccountsPage() {
                         index={idx}
                         isExpanded={isExpanded}
                         prevIsExpanded={prevIsExpanded}
-                        onToggle={() => setExpandedId(isExpanded ? null : acc.id)}
+                        onToggle={() => {
+                          haptics.tap();
+                          setExpandedId(isExpanded ? null : acc.id);
+                        }}
                         isOffline={isOffline}
                         onEdit={openEdit}
                         onDelete={(id) => deleteMutation.mutate(id)}

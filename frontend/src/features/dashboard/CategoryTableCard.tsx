@@ -118,7 +118,11 @@ export function CategoryTableCard({
                                 className="mt-0.5 h-[3px] w-full overflow-hidden rounded-full bg-track"
                               >
                                 <div
-                                  className={`h-full rounded-full transition-[width] duration-500 ease-[var(--ease-emphasized)] ${capBarColor}`}
+                                  className={`h-full rounded-full transition-[width] duration-500 ease-[var(--ease-emphasized)] ${capBarColor} ${
+                                    row.cap_status === "warning" || row.cap_status === "exceeded"
+                                      ? "cap-bar-shimmer"
+                                      : ""
+                                  }`}
                                   style={{ width: clampPctForCss(row.cap_pct) }}
                                 />
                               </div>

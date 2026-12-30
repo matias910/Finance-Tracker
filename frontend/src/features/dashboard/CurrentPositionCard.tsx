@@ -83,7 +83,7 @@ export function CurrentPositionCard({
         <div className="pt-0.5">
           <div className="text-[11px] font-medium text-muted">Net Worth</div>
           <div className="mt-1 text-3xl font-semibold tracking-tight text-ink tabular-nums xl:text-[32px]">
-            <MoneyDisplay value={fmt.cop(position.net_worth_cop)} />
+            <MoneyDisplay value={fmt.cop(position.net_worth_cop)} animate />
           </div>
           <div className="mt-1 text-[11px] text-subtle">COP Equivalent</div>
         </div>
@@ -138,7 +138,7 @@ export function CurrentPositionCard({
           <div>
             <div className="text-[10px] text-muted">Available COP</div>
             <div className="mt-0.5 text-xs font-semibold text-ink tabular-nums">
-              {fmt.cop(position.available_cop)}
+              <MoneyDisplay value={fmt.cop(position.available_cop)} animate />
             </div>
           </div>
 
@@ -232,6 +232,7 @@ export function CurrentPositionCard({
               <span className="inline-flex items-center gap-1.5">
                 <MoneyDisplay
                   value={fmt.cop(cashReality.uncommitted_cop)}
+                  animate
                   className={`text-xs font-semibold ${
                     uncommittedNegative ? "text-expense" : "text-ink"
                   }`}

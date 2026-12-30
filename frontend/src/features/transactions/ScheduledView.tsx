@@ -2,7 +2,7 @@ import { type FormEvent, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Check, Pause, Pencil, Play, SkipForward, Trash2, X } from "lucide-react";
 
-import { ModalPortal, useAnimatedPresence } from "../../components/motion";
+import { ModalPortal, useAnimatedPresence, useTransactionFeedback } from "../../components/motion";
 import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
@@ -104,6 +104,7 @@ export function ScheduledView({
   const queryClient = useQueryClient();
   const fmt = useFormatters();
   const t = useT();
+  const { emitTransaction } = useTransactionFeedback();
 
   const [editingRule, setEditingRule] = useState<ScheduledTransaction | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<ScheduledOccurrence | null>(null);
@@ -134,8 +135,11 @@ export function ScheduledView({
   const confirmMutation = useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: ScheduledOccurrenceConfirmPayload }) =>
       api.confirmScheduledOccurrence(id, payload),
-    onSuccess: () => {
+    onSuccess: (result) => {
       setConfirmTarget(null);
+      if (result?.transaction) {
+        emitTransaction(result.transaction, goals);
+      }
       return invalidateFinanceData(queryClient);
     },
   });

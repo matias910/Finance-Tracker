@@ -84,4 +84,27 @@ describe("MoneyDisplay & splitFormattedMoney", () => {
     expect(root?.children[1]).toHaveTextContent("1,234");
     expect(root?.children[2]).toHaveTextContent(".56");
   });
+
+  it("rolls only changed digits when animate=true and preserves exact text without sr-only duplication", () => {
+    const { container, rerender } = render(
+      <MoneyDisplay value="$11,500,000" numberFormat="comma" animate />,
+    );
+    expect(container.firstElementChild).toHaveTextContent("$11,500,000");
+    // No rolling animation on initial mount
+    expect(container.querySelectorAll(".money-digit-roll").length).toBe(0);
+
+    // Updating a single digit rolls only that changed digit and keeps textContent exact
+    rerender(<MoneyDisplay value="$11,550,000" numberFormat="comma" animate />);
+    expect(container.firstElementChild).toHaveTextContent("$11,550,000");
+    expect(container.querySelectorAll(".money-digit-roll").length).toBe(1);
+  });
+
+  it("bypasses digit rolling cleanly when Discreet Mode mask is active", () => {
+    const { container, rerender } = render(
+      <MoneyDisplay value="$11,500,000" numberFormat="comma" animate />,
+    );
+    rerender(<MoneyDisplay value={MASKED_AMOUNT} numberFormat="comma" animate />);
+    expect(container.firstElementChild).toHaveTextContent(MASKED_AMOUNT);
+    expect(container.querySelectorAll(".money-digit-roll").length).toBe(0);
+  });
 });

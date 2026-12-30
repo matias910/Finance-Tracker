@@ -148,7 +148,7 @@ export function TransactionReceiptCard({
           <div
             className={`text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl ${signed.toneClass}`}
           >
-            <MoneyDisplay value={signed.text} />
+            <MoneyDisplay value={signed.text} animate />
           </div>
           {isUsd && (
             <div className="mt-1 text-xs text-muted tabular-nums">

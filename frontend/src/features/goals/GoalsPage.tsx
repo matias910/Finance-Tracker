@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 
 import { ModalPortal, useAnimatedPresence } from "../../components/motion";
+import { MoneyDisplay } from "../../components/ui/MoneyDisplay";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import {
@@ -27,6 +29,7 @@ import {
   type GoalColorSlug,
   type GoalIconSlug,
 } from "../../lib/goalCustomization";
+import { haptics } from "../../lib/haptics";
 import { useT } from "../../lib/i18n";
 import { clampPctForCss, isZeroMoney, toChartCoordinate } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
@@ -120,6 +123,10 @@ export function GoalsPage() {
 
   const [viewMode, setViewMode] = useState<GoalsViewMode>(() => readInitialViewMode());
   const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null);
+  const [celebratingGoalId, setCelebratingGoalId] = useState<number | null>(null);
+  const [sheenGoalId, setSheenGoalId] = useState<number | null>(null);
+  const seenProgressRef = useRef<Map<number, number>>(new Map());
+  const sheenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const modalPresence = useAnimatedPresence(modalOpen, 220);
@@ -246,6 +253,64 @@ export function GoalsPage() {
     return defaultSelectedGoal;
   }, [goals, selectedGoalId, defaultSelectedGoal]);
 
+  // Seed initial per-goal progress silently; fire milestone sheen / 100% burst only on threshold crossings
+  useEffect(() => {
+    if (goals.length === 0) return;
+    const seen = seenProgressRef.current;
+    let newlyCompletedId: number | null = null;
+    let newlyCrossedId: number | null = null;
+
+    for (const g of goals) {
+      const nextPct = isZeroMoney(g.remaining)
+        ? 100
+        : Math.min(100, Math.max(0, toChartCoordinate(g.progress_pct)));
+      const prevPct = seen.get(g.id);
+      seen.set(g.id, nextPct);
+
+      if (prevPct === undefined) continue;
+      if (prevPct < 100 && nextPct >= 100) {
+        newlyCompletedId = g.id;
+      } else {
+        for (const threshold of [25, 50, 75]) {
+          if (prevPct < threshold && nextPct >= threshold) {
+            newlyCrossedId = g.id;
+          }
+        }
+      }
+    }
+
+    if (newlyCompletedId !== null) {
+      haptics.milestone();
+      setCelebratingGoalId(newlyCompletedId);
+      setSheenGoalId(newlyCompletedId);
+    } else if (newlyCrossedId !== null) {
+      haptics.milestone();
+      setSheenGoalId(newlyCrossedId);
+    }
+
+    if (newlyCompletedId !== null || newlyCrossedId !== null) {
+      if (sheenTimerRef.current !== null) {
+        clearTimeout(sheenTimerRef.current);
+      }
+      sheenTimerRef.current = setTimeout(() => {
+        sheenTimerRef.current = null;
+        setSheenGoalId(null);
+      }, 1150);
+    }
+  }, [goals]);
+
+  useEffect(() => {
+    return () => {
+      if (sheenTimerRef.current !== null) {
+        clearTimeout(sheenTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCelebrationComplete = useCallback(() => {
+    setCelebratingGoalId(null);
+  }, []);
+
   // Live preview appearance for Create / Edit modal
   const suggestedAppearance = useMemo(() => suggestGoalAppearance(name), [name]);
   const previewIconSlug: GoalIconSlug = manualIcon ?? suggestedAppearance.icon;
@@ -344,43 +409,34 @@ export function GoalsPage() {
 
         <div className="flex items-center gap-2">
           {/* Segmented Spotlight | List toggle */}
-          <div
+          <SegmentedControl
             role="tablist"
-            aria-label="Goals view mode"
-            className="glass-segment-track inline-flex rounded-full p-0.5 text-xs"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "spotlight"}
-              onClick={() => handleViewModeChange("spotlight")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                viewMode === "spotlight" ? "glass-segment-active" : "text-muted hover:text-ink"
-              }`}
-            >
-              <Target className="h-3.5 w-3.5" />
-              {t("goal.view.spotlight")}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "list"}
-              onClick={() => handleViewModeChange("list")}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                viewMode === "list" ? "glass-segment-active" : "text-muted hover:text-ink"
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              {t("goal.view.list")}
-            </button>
-          </div>
+            ariaLabel="Goals view mode"
+            value={viewMode}
+            onChange={handleViewModeChange}
+            options={[
+              {
+                value: "spotlight",
+                label: t("goal.view.spotlight"),
+                icon: <Target className="h-3.5 w-3.5" />,
+              },
+              {
+                value: "list",
+                label: t("goal.view.list"),
+                icon: <List className="h-3.5 w-3.5" />,
+              },
+            ]}
+          />
 
           <button
             type="button"
             disabled={isOffline}
             title={isOffline ? t("common.offlineDisabled") : t("goal.newGoal")}
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+            onClick={() => {
+              haptics.tap();
+              openCreate();
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition-[background-color,transform] hover:bg-accent-hover active:scale-[0.975] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             {t("goal.newGoal")}
@@ -415,7 +471,9 @@ export function GoalsPage() {
             {/* Left (60%) — Spotlight Stage */}
             <section
               aria-label="Goal spotlight"
-              className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-7"
+              className={`glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-7 ${
+                sheenGoalId === selectedGoal.id ? "goal-milestone-sheen" : ""
+              }`}
             >
               <span
                 aria-hidden="true"
@@ -455,7 +513,12 @@ export function GoalsPage() {
 
               {/* Precision Watch-Bezel SVG Dial */}
               <div className="my-5 sm:my-6">
-                <GoalSpotlightDial goal={selectedGoal} color={selectedAppearance.color} />
+                <GoalSpotlightDial
+                  goal={selectedGoal}
+                  color={selectedAppearance.color}
+                  celebrating={celebratingGoalId === selectedGoal.id}
+                  onCelebrationComplete={handleCelebrationComplete}
+                />
               </div>
 
               {/* 3 Borderless Tonal Metric Tiles */}
@@ -502,7 +565,10 @@ export function GoalsPage() {
                         {t("goal.remaining")}
                       </div>
                       <div className="mt-1 truncate text-[11px] font-semibold text-ink tabular-nums sm:text-sm">
-                        {fmt.money(selectedGoal.remaining, selectedGoal.currency)}
+                        <MoneyDisplay
+                          value={fmt.money(selectedGoal.remaining, selectedGoal.currency)}
+                          animate
+                        />
                       </div>
                     </div>
                     <div className="min-w-0 rounded-2xl bg-surface-2 px-2.5 py-2.5 sm:px-3.5 sm:py-3">
@@ -528,8 +594,11 @@ export function GoalsPage() {
                       type="button"
                       disabled={isOffline}
                       title={isOffline ? t("common.offlineDisabled") : t("goal.addFunds")}
-                      onClick={() => handleAddFunds(selectedGoal)}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+                      onClick={() => {
+                        haptics.tap();
+                        handleAddFunds(selectedGoal);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition-[background-color,transform] hover:bg-accent-hover active:scale-[0.975] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       {t("goal.addFunds")}
