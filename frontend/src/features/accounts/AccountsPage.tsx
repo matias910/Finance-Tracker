@@ -1,17 +1,24 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2, X } from "lucide-react";
+import { LayoutList, Pencil, Plus, Trash2, WalletCards, X } from "lucide-react";
 
 import { ModalPortal, useAnimatedPresence } from "../../components/motion";
+import {
+  countAccountsByFilter,
+  isObligationAccount,
+  matchesAccountFilter,
+  type AccountFilter,
+} from "../../lib/accountCardStyles";
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getAccountTypeIconBadge } from "../../lib/categoryIcons";
-import { useT } from "../../lib/i18n";
+import { useT, type TranslationKey } from "../../lib/i18n";
 import { isNegativeMoney } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { Account, AccountType, AccountWritePayload, Currency } from "../../lib/types";
 import { useIsMobile } from "../../lib/useIsMobile";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
+import { ObligationSlip, WalletGalleryCard, WalletStackCard } from "./AccountWalletCard";
 
 const ACCOUNT_TYPES: AccountType[] = [
   "Bank",
@@ -23,13 +30,73 @@ const ACCOUNT_TYPES: AccountType[] = [
   "Liability",
 ];
 
+type AccountsViewMode = "wallet" | "list";
+
+const ACCOUNTS_VIEW_STORAGE_KEY = "ft:accountsView";
+const COMPACT_WALLET_QUERY = "(max-width: 1023px)";
+
+const FILTER_OPTIONS: { value: AccountFilter; labelKey: TranslationKey }[] = [
+  { value: "all", labelKey: "acc.filter.all" },
+  { value: "liquid", labelKey: "acc.filter.liquid" },
+  { value: "usd", labelKey: "acc.filter.usd" },
+  { value: "vaults", labelKey: "acc.filter.vaults" },
+];
+
+function readInitialViewMode(): AccountsViewMode {
+  if (typeof window === "undefined") return "wallet";
+  try {
+    const raw = window.localStorage.getItem(ACCOUNTS_VIEW_STORAGE_KEY);
+    return raw === "list" ? "list" : "wallet";
+  } catch {
+    return "wallet";
+  }
+}
+
+function writeViewMode(mode: AccountsViewMode): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(ACCOUNTS_VIEW_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+function useIsCompactWallet(): boolean {
+  const getMatches = () => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return false;
+    }
+    return window.matchMedia(COMPACT_WALLET_QUERY).matches;
+  };
+
+  const [isCompact, setIsCompact] = useState<boolean>(getMatches);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia(COMPACT_WALLET_QUERY);
+    setIsCompact(mq.matches);
+    const onChange = (event: MediaQueryListEvent) => setIsCompact(event.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  return isCompact;
+}
+
 export function AccountsPage() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
   const isOffline = !isOnline;
   const isMobile = useIsMobile();
+  const isCompactWallet = useIsCompactWallet();
   const fmt = useFormatters();
   const t = useT();
+
+  const [viewMode, setViewMode] = useState<AccountsViewMode>(readInitialViewMode);
+  const [activeFilter, setActiveFilter] = useState<AccountFilter>("all");
+  const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const modalPresence = useAnimatedPresence(modalOpen, 220);
@@ -66,6 +133,7 @@ export function AccountsPage() {
     mutationFn: (id: number) => api.deleteAccount(id),
     onSuccess: () => {
       setActionError(null);
+      setExpandedId(null);
       return invalidateFinanceData(queryClient);
     },
     onError: (err) => {
@@ -76,6 +144,16 @@ export function AccountsPage() {
       }
     },
   });
+
+  const handleSelectView = (mode: AccountsViewMode) => {
+    setViewMode(mode);
+    writeViewMode(mode);
+  };
+
+  const handleSelectFilter = (next: AccountFilter) => {
+    setActiveFilter(next);
+    setExpandedId(null);
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -132,27 +210,107 @@ export function AccountsPage() {
     }
   };
 
-  const accounts = accountsQuery.data ?? [];
-  const activeCount = accounts.filter((a) => a.is_active).length;
+  const accounts = useMemo(() => accountsQuery.data ?? [], [accountsQuery.data]);
+  const filterCounts = useMemo(() => countAccountsByFilter(accounts), [accounts]);
+  const filteredAccounts = useMemo(
+    () => accounts.filter((acc) => matchesAccountFilter(acc, activeFilter)),
+    [accounts, activeFilter],
+  );
+  const walletAccounts = useMemo(
+    () => filteredAccounts.filter((acc) => !isObligationAccount(acc)),
+    [filteredAccounts],
+  );
+  const obligationAccounts = useMemo(
+    () => filteredAccounts.filter((acc) => isObligationAccount(acc)),
+    [filteredAccounts],
+  );
+
+  // Guard against a previously expanded card being hidden by data updates or filters
+  const effectiveExpandedId = walletAccounts.some((acc) => acc.id === expandedId)
+    ? expandedId
+    : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {/* Top Control Strip: Filter Pills (counts only) + Wallet/List Segmented Toggle + New Account */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted tabular-nums">
-          {accountsQuery.isLoading
-            ? "Loading..."
-            : `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"} · ${activeCount} active`}
-        </p>
-        <button
-          type="button"
-          disabled={isOffline}
-          title={isOffline ? "Available when online" : "Create new account"}
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+        <div
+          role="group"
+          aria-label="Account filters"
+          className="flex flex-wrap items-center gap-1.5"
         >
-          <Plus className="h-3.5 w-3.5" />
-          {t("acc.newAccount")}
-        </button>
+          {FILTER_OPTIONS.map((opt) => {
+            const active = activeFilter === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSelectFilter(opt.value)}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+                  active
+                    ? "bg-accent-soft text-accent ring-1 ring-accent/25"
+                    : "bg-surface text-muted hover:bg-surface-hover hover:text-ink"
+                }`}
+              >
+                <span>{t(opt.labelKey)}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
+                    active ? "bg-accent/15 text-accent" : "bg-surface-2 text-subtle"
+                  }`}
+                >
+                  {filterCounts[opt.value]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Accounts view mode"
+            className="inline-flex items-center rounded-full bg-surface p-0.5 ring-1 ring-hairline"
+          >
+            <button
+              type="button"
+              aria-pressed={viewMode === "wallet"}
+              onClick={() => handleSelectView("wallet")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                viewMode === "wallet"
+                  ? "bg-surface-2 text-ink shadow-xs"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              <WalletCards className="h-3.5 w-3.5" />
+              <span>{t("acc.view.wallet")}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={viewMode === "list"}
+              onClick={() => handleSelectView("list")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                viewMode === "list"
+                  ? "bg-surface-2 text-ink shadow-xs"
+                  : "text-muted hover:text-ink"
+              }`}
+            >
+              <LayoutList className="h-3.5 w-3.5" />
+              <span>{t("acc.view.list")}</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={isOffline}
+            title={isOffline ? t("common.offlineDisabled") : t("acc.newAccount")}
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t("acc.newAccount")}
+          </button>
+        </div>
       </div>
 
       {actionError && (
@@ -167,16 +325,110 @@ export function AccountsPage() {
         </div>
       )}
 
-      {/* Mobile Stacked Cards (< md) OR Desktop Table (md+) */}
-      {isMobile ? (
+      {/* Main Content: Wallet Mode OR List Mode */}
+      {viewMode === "wallet" ? (
+        accountsQuery.isLoading ? (
+          <div className="rounded-2xl bg-surface px-4 py-10 text-center text-xs text-muted">
+            {t("acc.loading")}
+          </div>
+        ) : filteredAccounts.length === 0 ? (
+          <div className="rounded-2xl bg-surface px-4 py-10 text-center text-xs text-muted">
+            {t("acc.emptyFilter")}
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {/* Physical Wallet Deck (<lg) OR Tactile Card Gallery (lg+) */}
+            {walletAccounts.length > 0 &&
+              (isCompactWallet ? (
+                <section aria-label={t("acc.section.wallet")} className="mx-auto max-w-lg pb-1">
+                  {walletAccounts.map((acc, idx) => {
+                    const isExpanded = effectiveExpandedId === acc.id;
+                    const prevAcc = idx > 0 ? walletAccounts[idx - 1] : null;
+                    const prevIsExpanded = prevAcc !== null && effectiveExpandedId === prevAcc.id;
+                    return (
+                      <WalletStackCard
+                        key={acc.id}
+                        account={acc}
+                        index={idx}
+                        isExpanded={isExpanded}
+                        prevIsExpanded={prevIsExpanded}
+                        onToggle={() => setExpandedId(isExpanded ? null : acc.id)}
+                        isOffline={isOffline}
+                        onEdit={openEdit}
+                        onDelete={(id) => deleteMutation.mutate(id)}
+                        fmt={fmt}
+                        t={t}
+                      />
+                    );
+                  })}
+                </section>
+              ) : (
+                <section
+                  aria-label={t("acc.section.wallet")}
+                  className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+                >
+                  {walletAccounts.map((acc) => (
+                    <WalletGalleryCard
+                      key={acc.id}
+                      account={acc}
+                      isOffline={isOffline}
+                      onEdit={openEdit}
+                      onDelete={(id) => deleteMutation.mutate(id)}
+                      fmt={fmt}
+                      t={t}
+                    />
+                  ))}
+                </section>
+              ))}
+
+            {/* Dedicated IOUs & Obligations Section (Receivables & Liabilities) */}
+            {obligationAccounts.length > 0 && (
+              <section aria-labelledby="obligations-heading" className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2
+                    id="obligations-heading"
+                    className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase"
+                  >
+                    {t("acc.section.obligations")}
+                  </h2>
+                  <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-medium text-subtle tabular-nums">
+                    {obligationAccounts.length}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                  {obligationAccounts.map((acc) => (
+                    <ObligationSlip
+                      key={acc.id}
+                      account={acc}
+                      isOffline={isOffline}
+                      onEdit={openEdit}
+                      onDelete={(id) => deleteMutation.mutate(id)}
+                      fmt={fmt}
+                      t={t}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )
+      ) : isMobile ? (
+        /* List Mode — Compact Stacked Mobile List (< md) */
         <div className="space-y-2.5">
           {accountsQuery.isLoading && (
             <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
-              Loading accounts...
+              {t("acc.loading")}
             </div>
           )}
 
-          {accounts.map((acc) => {
+          {!accountsQuery.isLoading && filteredAccounts.length === 0 && (
+            <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
+              {t("acc.emptyFilter")}
+            </div>
+          )}
+
+          {filteredAccounts.map((acc) => {
             const neg = isNegativeMoney(acc.current_balance);
             const badge = getAccountTypeIconBadge(acc.account_type);
             const Icon = badge.icon;
@@ -199,7 +451,7 @@ export function AccountsPage() {
                         <span className="truncate text-sm font-semibold text-ink">{acc.name}</span>
                         {!acc.is_active && (
                           <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted">
-                            Archived
+                            {t("acc.archived")}
                           </span>
                         )}
                       </div>
@@ -230,12 +482,12 @@ export function AccountsPage() {
                     <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-muted">
                       {acc.is_available && (
                         <span className="rounded-full bg-positive-soft px-2 py-0.5 font-medium text-positive">
-                          Liquid
+                          {t("acc.liquid")}
                         </span>
                       )}
                       {acc.include_in_net_worth && (
                         <span className="rounded-full bg-surface-2 px-2 py-0.5 text-muted">
-                          Net Worth
+                          {t("acc.netWorth")}
                         </span>
                       )}
                     </div>
@@ -244,7 +496,7 @@ export function AccountsPage() {
 
                 <div className="mt-3 flex items-center justify-between border-t border-hairline pt-2.5 text-[11px] text-subtle">
                   <span className="tabular-nums">
-                    Opening: {fmt.money(acc.opening_balance, acc.currency)}
+                    {t("acc.opening")}: {fmt.money(acc.opening_balance, acc.currency)}
                   </span>
                   <div className="inline-flex items-center gap-1">
                     <button
@@ -272,11 +524,12 @@ export function AccountsPage() {
           })}
         </div>
       ) : (
+        /* List Mode — Desktop Tonal Table (md+) */
         <div className="overflow-hidden rounded-3xl bg-surface">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
-                <tr className="border-b border-hairline bg-surface-2/60 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
+                <tr className="border-b border-hairline bg-surface-2/60 text-[10px] font-medium tracking-[0.1em] text-muted uppercase">
                   <th className="px-4 py-3 text-left">Account</th>
                   <th className="px-3 py-3 text-left">Type</th>
                   <th className="px-3 py-3 text-center">Currency</th>
@@ -291,12 +544,20 @@ export function AccountsPage() {
                 {accountsQuery.isLoading && (
                   <tr>
                     <td colSpan={8} className="px-4 py-10 text-center text-muted">
-                      Loading accounts...
+                      {t("acc.loading")}
                     </td>
                   </tr>
                 )}
 
-                {accounts.map((acc) => {
+                {!accountsQuery.isLoading && filteredAccounts.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-10 text-center text-muted">
+                      {t("acc.emptyFilter")}
+                    </td>
+                  </tr>
+                )}
+
+                {filteredAccounts.map((acc) => {
                   const neg = isNegativeMoney(acc.current_balance);
                   const badge = getAccountTypeIconBadge(acc.account_type);
                   const Icon = badge.icon;
@@ -317,7 +578,7 @@ export function AccountsPage() {
                           <span>{acc.name}</span>
                           {!acc.is_active && (
                             <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted">
-                              Archived
+                              {t("acc.archived")}
                             </span>
                           )}
                         </div>
@@ -365,7 +626,7 @@ export function AccountsPage() {
                           <button
                             type="button"
                             disabled={isOffline}
-                            title={isOffline ? "Available when online" : "Edit account"}
+                            title={isOffline ? t("common.offlineDisabled") : "Edit account"}
                             onClick={() => openEdit(acc)}
                             aria-label={`Edit account ${acc.name}`}
                             className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
@@ -375,7 +636,7 @@ export function AccountsPage() {
                           <button
                             type="button"
                             disabled={isOffline}
-                            title={isOffline ? "Available when online" : "Delete account"}
+                            title={isOffline ? t("common.offlineDisabled") : "Delete account"}
                             onClick={() => deleteMutation.mutate(acc.id)}
                             aria-label={`Delete account ${acc.name}`}
                             className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"
@@ -455,9 +716,9 @@ export function AccountsPage() {
                       onChange={(e) => setAccountType(e.target.value as AccountType)}
                       className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
                     >
-                      {ACCOUNT_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
+                      {ACCOUNT_TYPES.map((typeOption) => (
+                        <option key={typeOption} value={typeOption}>
+                          {typeOption}
                         </option>
                       ))}
                     </select>
@@ -538,7 +799,7 @@ export function AccountsPage() {
                     onClick={() => setModalOpen(false)}
                     className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
                   >
-                    Cancel
+                    {t("common.cancel")}
                   </button>
                   <button
                     type="submit"
