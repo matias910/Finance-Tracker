@@ -13,6 +13,11 @@ import type {
   OverviewGranularity,
   PaginatedResponse,
   PeriodPreset,
+  ScheduledListResponse,
+  ScheduledOccurrence,
+  ScheduledOccurrenceConfirmPayload,
+  ScheduledTransaction,
+  ScheduledWritePayload,
   SheetsStatusResponse,
   SheetsTestPingResponse,
   SyncVersionResponse,
@@ -236,6 +241,21 @@ export const api = {
       { method: "POST", body: payload },
     ),
   transactionCategories: () => apiFetch<TransactionCategories>("/api/transactions/categories/"),
+
+  // Scheduled & Recurring Transactions (V2 Milestone 7.1)
+  listScheduled: () => apiFetch<ScheduledListResponse>("/api/scheduled/"),
+  createScheduled: (payload: ScheduledWritePayload) =>
+    apiFetch<ScheduledTransaction>("/api/scheduled/", { method: "POST", body: payload }),
+  updateScheduled: (id: number, payload: Partial<ScheduledWritePayload>) =>
+    apiFetch<ScheduledTransaction>(`/api/scheduled/${id}/`, { method: "PATCH", body: payload }),
+  deleteScheduled: (id: number) => apiFetch<void>(`/api/scheduled/${id}/`, { method: "DELETE" }),
+  confirmScheduledOccurrence: (id: number, payload: ScheduledOccurrenceConfirmPayload = {}) =>
+    apiFetch<{ occurrence: ScheduledOccurrence; transaction: Transaction }>(
+      `/api/scheduled/occurrences/${id}/confirm/`,
+      { method: "POST", body: payload },
+    ),
+  skipScheduledOccurrence: (id: number) =>
+    apiFetch<ScheduledOccurrence>(`/api/scheduled/occurrences/${id}/skip/`, { method: "POST" }),
 
   // Goals
   listGoals: () => apiFetch<GoalMetrics[]>("/api/goals/"),

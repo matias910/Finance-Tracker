@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
+  CalendarClock,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -267,28 +269,42 @@ export function DashboardPage() {
           )}
         </div>
 
-        {/* Right: Subtle Tonal USD/COP Rate Pill */}
+        {/* Right: Quiet Scheduled Due Pill (when > 0) + Tonal USD/COP Rate Pill */}
         {report && (
-          <button
-            type="button"
-            onClick={() => setFxOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-xs transition hover:bg-surface-2 active:scale-[0.97]"
-          >
-            <span className="text-muted">USD/COP</span>
-            <span className="font-semibold text-ink tabular-nums">
-              {fmt.fxRate(report.fx.rate)}
-            </span>
-            {report.fx.is_manual_override && (
-              <span className="rounded-full bg-info-soft px-2 py-0.5 text-[10px] font-medium text-info">
-                Manual
-              </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {(report.pending_scheduled_count ?? 0) > 0 && (
+              <Link
+                to="/transactions?tab=scheduled"
+                className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-2 text-xs font-medium text-accent transition hover:opacity-90 active:scale-[0.97]"
+              >
+                <CalendarClock className="h-3.5 w-3.5" />
+                <span className="tabular-nums">
+                  {report.pending_scheduled_count} {t("dash.scheduledDue")}
+                </span>
+              </Link>
             )}
-            {report.fx.is_stale && (
-              <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-medium text-warning">
-                Stale
+
+            <button
+              type="button"
+              onClick={() => setFxOpen(true)}
+              className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-2 text-xs transition hover:bg-surface-2 active:scale-[0.97]"
+            >
+              <span className="text-muted">USD/COP</span>
+              <span className="font-semibold text-ink tabular-nums">
+                {fmt.fxRate(report.fx.rate)}
               </span>
-            )}
-          </button>
+              {report.fx.is_manual_override && (
+                <span className="rounded-full bg-info-soft px-2 py-0.5 text-[10px] font-medium text-info">
+                  Manual
+                </span>
+              )}
+              {report.fx.is_stale && (
+                <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-medium text-warning">
+                  Stale
+                </span>
+              )}
+            </button>
+          </div>
         )}
       </div>
 

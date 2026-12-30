@@ -8,7 +8,14 @@ from typing import Any
 
 from django.utils import timezone
 
-from finance.models import Account, FinanceSettings, FxRate, Goal, Transaction
+from finance.models import (
+    Account,
+    FinanceSettings,
+    FxRate,
+    Goal,
+    ScheduledTransaction,
+    Transaction,
+)
 
 
 def build_export_payload() -> dict[str, Any]:
@@ -86,6 +93,38 @@ def build_export_payload() -> dict[str, Any]:
         for fx in FxRate.objects.all().order_by("-observed_at", "-id")
     ]
 
+    scheduled_transactions = [
+        {
+            "id": rule.id,
+            "name": rule.name,
+            "transaction_type": rule.transaction_type,
+            "from_account_id": rule.from_account_id,
+            "from_account": rule.from_account.name if rule.from_account else "",
+            "to_account_id": rule.to_account_id,
+            "to_account": rule.to_account.name if rule.to_account else "",
+            "category": rule.category,
+            "goal_id": rule.goal_id,
+            "goal": rule.goal.name if rule.goal else "",
+            "description": rule.description,
+            "amount": str(rule.amount),
+            "currency": rule.currency,
+            "fx_rate": str(rule.fx_rate) if rule.fx_rate is not None else None,
+            "frequency": rule.frequency,
+            "day_of_month": rule.day_of_month,
+            "second_day_of_month": rule.second_day_of_month,
+            "start_date": rule.start_date.isoformat(),
+            "next_run_date": rule.next_run_date.isoformat() if rule.next_run_date else None,
+            "end_date": rule.end_date.isoformat() if rule.end_date else None,
+            "posting_mode": rule.posting_mode,
+            "is_active": rule.is_active,
+        }
+        for rule in ScheduledTransaction.objects.select_related(
+            "from_account",
+            "to_account",
+            "goal",
+        ).order_by("id")
+    ]
+
     return {
         "schema_version": 1,
         "exported_at": exported_at,
@@ -97,11 +136,13 @@ def build_export_payload() -> dict[str, Any]:
             "goals": len(goals),
             "transactions": len(transactions),
             "fx_rates": len(fx_rates),
+            "scheduled_transactions": len(scheduled_transactions),
         },
         "accounts": accounts,
         "goals": goals,
         "transactions": transactions,
         "fx_rates": fx_rates,
+        "scheduled_transactions": scheduled_transactions,
     }
 
 
@@ -182,6 +223,36 @@ def build_export_csv_zip() -> bytes:
                     "is_active",
                 ],
                 payload["fx_rates"],
+            ),
+        )
+        zf.writestr(
+            "scheduled_transactions.csv",
+            _rows_to_csv_bytes(
+                [
+                    "id",
+                    "name",
+                    "transaction_type",
+                    "from_account_id",
+                    "from_account",
+                    "to_account_id",
+                    "to_account",
+                    "category",
+                    "goal_id",
+                    "goal",
+                    "description",
+                    "amount",
+                    "currency",
+                    "fx_rate",
+                    "frequency",
+                    "day_of_month",
+                    "second_day_of_month",
+                    "start_date",
+                    "next_run_date",
+                    "end_date",
+                    "posting_mode",
+                    "is_active",
+                ],
+                payload["scheduled_transactions"],
             ),
         )
         metadata = {

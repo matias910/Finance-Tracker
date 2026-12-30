@@ -1,6 +1,6 @@
 # Finance Tracker — Product & Engineering Specification
 
-**Status:** Baseline synced to the streamlined Google Sheets workbook (Dec 2026). Reconcile against exported CSV fixtures before Milestone 1 implementation.
+**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.1 (Recurring Rules & Scheduled Transactions)**.
 **Product owner:** Matías
 **Primary source of truth:** The latest reviewed Google Sheets workbook (`Dashboard`, `Transactions`, `Accounts`, `Goals`), frozen as the migration baseline via CSV exports.
 
@@ -40,7 +40,7 @@ This is a personal finance tool, not a generic budgeting product. Do not redesig
 ### Explicitly out of scope unless separately approved
 
 - Category budgets or spending caps.
-- Upcoming/planned bills or recurring bill calendars (explicitly removed from the workbook).
+- Complex bill-forecasting calendars or projected future balances (note: lightweight recurring rules & scheduled transactions with zero future-balance impact are approved in V2 Milestone 7.1).
 - Free-to-Spend estimates (explicitly removed from the workbook).
 - Recent Transactions widget on the Dashboard (explicitly removed from the workbook).
 - `Goal Action` (`Allocate`/`Deallocate`) column or `Week` helper column (explicitly removed from the workbook).
@@ -180,7 +180,16 @@ Reproduce the approved 3×3 Dashboard layout without adding extra widgets:
 - **M2 — API, FX & Reporting:** REST API, FX rate fetching/locking, period-filtered Dashboard aggregations, and API tests.
 - **M3 — 3×3 Dashboard & Visual QA:** Dark-mode 3×3 Dashboard matching the approved layout, semantic colors, inline progress bars, and responsive desktop/tablet QA.
 - **M4 — Fast Mobile Logging & PWA:** Low-friction 2-tap transaction entry with visible smart defaults, transfer/goal tagging, and PWA installability.
-- **M5 — Hardening, Parallel Run & Deployment:** Security check, backup/restore test, private deployment, and 1–2 week parallel run alongside Sheets before retiring the spreadsheet.
+- **M5 — Hardening, Parallel Run & Deployment:** Security check, backup/restore test, private deployment, and 1–2 week parallel run alongside Sheets before retiring the spreadsheet. *(V1 Complete)*
+
+### V2 Milestones
+
+- **M7.1 — Recurring Rules & Scheduled Transactions:**
+  - **Zero extra infrastructure ($0/mo on Railway Free):** No Celery, Redis, or external cron workers; deterministic, idempotent, lock-safe lazy materialization inside Django using Colombia local date (`America/Bogota`).
+  - **Zero balance corruption:** Future scheduled rules and `pending` confirmation occurrences never affect live account balances, Net Worth, Available COP, Goals, or golden reconciliation tests. Only posted `Transaction` rows affect accounting.
+  - **Exact `Decimal` math & webhook parity:** Matches `Transaction` precision (`Decimal(18, 2)` amount, `Decimal(18, 6)` FX rate). Every auto-posted or user-confirmed transaction triggers `notify_sheets_new_transactions([tx])` via `transaction.on_commit(...)` and bumps `sync_version`.
+  - **Data model:** `ScheduledTransaction` (one-off, weekly, biweekly, semimonthly/*quincenal*, monthly, yearly; `auto` vs `confirm` posting modes; pause/resume) and `ScheduledOccurrence` (idempotency & review ledger with unique `(rule, scheduled_date)` constraint).
+  - **UI:** Segmented `Ledger | Scheduled` toggle on `/transactions` (with `?tab=scheduled` deep-link support) and a quiet clickable header pill on the Dashboard when confirmations are due (3×3 grid unchanged).
 
 ## 10. Open decisions — resolve during `/grill-me`
 

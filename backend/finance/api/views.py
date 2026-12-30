@@ -39,12 +39,26 @@ from finance.api.serializers import (
     MonthlyNetWorthPointSerializer,
     MonthlyOverviewRowSerializer,
     PeriodCashFlowSerializer,
+    ScheduledOccurrenceConfirmSerializer,
+    ScheduledOccurrenceReadSerializer,
+    ScheduledTransactionReadSerializer,
+    ScheduledTransactionWriteSerializer,
     TransactionReadSerializer,
     TransactionWriteSerializer,
     UserSerializer,
 )
 from finance.api.throttling import LoginRateThrottle
-from finance.models import Account, Currency, FinanceSettings, Goal, Transaction, TransactionType
+from finance.models import (
+    Account,
+    Currency,
+    FinanceSettings,
+    Goal,
+    ScheduledOccurrence,
+    ScheduledOccurrenceStatus,
+    ScheduledTransaction,
+    Transaction,
+    TransactionType,
+)
 from finance.services.dashboard import build_dashboard_report
 from finance.services.export import build_export_csv_zip, build_export_payload
 from finance.services.fx import (
@@ -61,6 +75,15 @@ from finance.services.goals import compute_goal_metrics
 from finance.services.integrity import run_integrity_checks
 from finance.services.ledger import compute_account_balances
 from finance.services.money import ZERO
+from finance.services.scheduled import (
+    OccurrenceAlreadyResolvedError,
+    confirm_scheduled_occurrence,
+    create_scheduled_rule,
+    get_pending_scheduled_count,
+    materialize_due_scheduled,
+    skip_scheduled_occurrence,
+    update_scheduled_rule,
+)
 from finance.services.sheets_webhook import (
     is_sheets_webhook_configured,
     notify_sheets_deleted_transactions,
@@ -282,7 +305,12 @@ class AccountDetailView(APIView):
             account.delete()
         except ProtectedError:
             return Response(
-                {"detail": "Cannot delete an account referenced by existing transactions."},
+                {
+                    "detail": (
+                        "Cannot delete an account referenced by existing transactions "
+                        "or scheduled rules."
+                    )
+                },
                 status=status.HTTP_409_CONFLICT,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -302,6 +330,7 @@ class TransactionListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
+        materialize_due_scheduled()
         qs = Transaction.objects.select_related("from_account", "to_account", "goal").order_by(
             "-date", "-id"
         )
@@ -619,6 +648,7 @@ class DashboardView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
+        materialize_due_scheduled()
         period = request.query_params.get("period", "this_month")
         overview_granularity = request.query_params.get("overview_granularity", "monthly")
         try:
@@ -687,6 +717,7 @@ class DashboardView(APIView):
                 ).data,
                 "period_cash_flow": PeriodCashFlowSerializer(report.period_cash_flow).data,
                 "active_goals": GoalMetricsSerializer(report.active_goals, many=True).data,
+                "pending_scheduled_count": get_pending_scheduled_count(),
             }
         )
 
@@ -763,9 +794,146 @@ class SyncVersionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
+        materialize_due_scheduled()
         response = Response({"version": get_sync_version()})
         response["Cache-Control"] = "no-store"
         return response
+
+
+# ---------------------------------------------------------------------------
+# Scheduled & Recurring Transactions (V2 Milestone 7.1)
+# ---------------------------------------------------------------------------
+
+
+class ScheduledListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        materialize_due_scheduled()
+        rules = ScheduledTransaction.objects.select_related(
+            "from_account", "to_account", "goal"
+        ).order_by("-is_active", "next_run_date", "id")
+        pending = (
+            ScheduledOccurrence.objects.select_related(
+                "rule",
+                "rule__from_account",
+                "rule__to_account",
+                "rule__goal",
+            )
+            .filter(status=ScheduledOccurrenceStatus.PENDING)
+            .order_by("scheduled_date", "id")
+        )
+        pending_list = list(pending)
+        return Response(
+            {
+                "rules": ScheduledTransactionReadSerializer(rules, many=True).data,
+                "pending_occurrences": ScheduledOccurrenceReadSerializer(
+                    pending_list, many=True
+                ).data,
+                "pending_count": len(pending_list),
+            }
+        )
+
+    def post(self, request: Request) -> Response:
+        serializer = ScheduledTransactionWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            rule = create_scheduled_rule(serializer.validated_data)
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+        rule = ScheduledTransaction.objects.select_related(
+            "from_account", "to_account", "goal"
+        ).get(pk=rule.pk)
+        return Response(
+            ScheduledTransactionReadSerializer(rule).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ScheduledDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        rule = get_object_or_404(
+            ScheduledTransaction.objects.select_related("from_account", "to_account", "goal"),
+            pk=pk,
+        )
+        serializer = ScheduledTransactionWriteSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        try:
+            rule = update_scheduled_rule(rule, serializer.validated_data)
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+        rule = ScheduledTransaction.objects.select_related(
+            "from_account", "to_account", "goal"
+        ).get(pk=rule.pk)
+        return Response(ScheduledTransactionReadSerializer(rule).data)
+
+    def delete(self, request: Request, pk: int) -> Response:
+        rule = get_object_or_404(ScheduledTransaction, pk=pk)
+        rule.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ScheduledOccurrenceConfirmView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk: int) -> Response:
+        serializer = ScheduledOccurrenceConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            occ, txn = confirm_scheduled_occurrence(
+                pk,
+                amount=data.get("amount"),
+                txn_date=data.get("date"),
+                fx_rate=data.get("fx_rate"),
+                description=data.get("description"),
+            )
+        except ScheduledOccurrence.DoesNotExist:
+            return Response(
+                {"detail": "Scheduled occurrence not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        except OccurrenceAlreadyResolvedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except DjangoValidationError as exc:
+            return _django_validation_response(exc)
+
+        ref_rate = txn.fx_rate if txn.fx_rate is not None else ZERO
+        if ref_rate == ZERO:
+            try:
+                ref_rate = resolve_live_fx_rate().rate
+            except FxRateUnavailableError:
+                ref_rate = ZERO
+
+        return Response(
+            {
+                "occurrence": ScheduledOccurrenceReadSerializer(occ).data,
+                "transaction": TransactionReadSerializer(
+                    txn, context={"reference_rate": ref_rate}
+                ).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ScheduledOccurrenceSkipView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk: int) -> Response:
+        try:
+            occ = skip_scheduled_occurrence(pk)
+        except ScheduledOccurrence.DoesNotExist:
+            return Response(
+                {"detail": "Scheduled occurrence not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        except OccurrenceAlreadyResolvedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
+        return Response(ScheduledOccurrenceReadSerializer(occ).data)
 
 
 class DataImportView(APIView):

@@ -5,6 +5,15 @@ export type AccountType =
 
 export type TransactionType = "Expense" | "Income" | "Transfer" | "Lend" | "Return";
 
+export type ScheduledTransactionType = "Expense" | "Income" | "Transfer";
+
+export type ScheduledFrequency =
+  "once" | "weekly" | "biweekly" | "semimonthly" | "monthly" | "yearly";
+
+export type ScheduledPostingMode = "auto" | "confirm";
+
+export type ScheduledOccurrenceStatus = "pending" | "posted" | "skipped";
+
 export type PeriodPreset = "this_month" | "last_month" | "ytd" | "all_time" | "custom";
 
 export type OverviewGranularity = "weekly" | "monthly" | "quarterly" | "yearly";
@@ -225,6 +234,7 @@ export interface DashboardReport {
   monthly_overview: MonthlyOverviewRow[];
   period_cash_flow: PeriodCashFlow;
   active_goals: GoalMetrics[];
+  pending_scheduled_count?: number;
 }
 
 export interface FinanceSettings {
@@ -265,4 +275,87 @@ export interface SheetsTestPingResponse {
   ok: boolean;
   status_code: number | null;
   detail: string;
+}
+
+export interface ScheduledTransaction {
+  id: number;
+  name: string;
+  transaction_type: ScheduledTransactionType;
+  from_account: number | null;
+  from_account_name: string | null;
+  to_account: number | null;
+  to_account_name: string | null;
+  category: string;
+  goal: number | null;
+  goal_name: string | null;
+  description: string;
+  amount: string;
+  currency: Currency;
+  fx_rate: string | null;
+  frequency: ScheduledFrequency;
+  day_of_month: number | null;
+  second_day_of_month: number | null;
+  start_date: string;
+  next_run_date: string | null;
+  end_date: string | null;
+  posting_mode: ScheduledPostingMode;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScheduledOccurrence {
+  id: number;
+  rule_id: number;
+  rule_name: string;
+  scheduled_date: string;
+  status: ScheduledOccurrenceStatus;
+  transaction: number | null;
+  resolved_at: string | null;
+  transaction_type: ScheduledTransactionType;
+  from_account: number | null;
+  from_account_name: string | null;
+  to_account: number | null;
+  to_account_name: string | null;
+  category: string;
+  goal: number | null;
+  goal_name: string | null;
+  description: string;
+  amount: string;
+  currency: Currency;
+  fx_rate: string | null;
+  frequency: ScheduledFrequency;
+}
+
+export interface ScheduledListResponse {
+  rules: ScheduledTransaction[];
+  pending_occurrences: ScheduledOccurrence[];
+  pending_count: number;
+}
+
+export interface ScheduledWritePayload {
+  name: string;
+  transaction_type: ScheduledTransactionType;
+  from_account?: number | null;
+  to_account?: number | null;
+  category?: string;
+  goal?: number | null;
+  description?: string;
+  amount: string;
+  currency: Currency;
+  fx_rate?: string | null;
+  frequency: ScheduledFrequency;
+  day_of_month?: number | null;
+  second_day_of_month?: number | null;
+  start_date: string;
+  end_date?: string | null;
+  posting_mode?: ScheduledPostingMode;
+  is_active?: boolean;
+}
+
+export interface ScheduledOccurrenceConfirmPayload {
+  amount?: string;
+  date?: string;
+  fx_rate?: string | null;
+  description?: string;
 }

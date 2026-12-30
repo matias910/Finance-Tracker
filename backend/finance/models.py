@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.db import models
-from django.db.models import CheckConstraint, Q
+from django.db.models import CheckConstraint, Q, UniqueConstraint
 
 
 class Currency(models.TextChoices):
@@ -41,6 +41,32 @@ class ImportRowStatus(models.TextChoices):
     REJECTED = "rejected", "Rejected"
     SKIPPED = "skipped", "Skipped"
     WARNING = "warning", "Warning"
+
+
+class ScheduledTransactionType(models.TextChoices):
+    EXPENSE = "Expense", "Expense"
+    INCOME = "Income", "Income"
+    TRANSFER = "Transfer", "Transfer"
+
+
+class ScheduledFrequency(models.TextChoices):
+    ONCE = "once", "Once"
+    WEEKLY = "weekly", "Weekly"
+    BIWEEKLY = "biweekly", "Biweekly"
+    SEMIMONTHLY = "semimonthly", "Semimonthly"
+    MONTHLY = "monthly", "Monthly"
+    YEARLY = "yearly", "Yearly"
+
+
+class ScheduledPostingMode(models.TextChoices):
+    AUTO = "auto", "Auto-Post"
+    CONFIRM = "confirm", "Confirm to Post"
+
+
+class ScheduledOccurrenceStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    POSTED = "posted", "Posted"
+    SKIPPED = "skipped", "Skipped"
 
 
 class Account(models.Model):
@@ -319,3 +345,142 @@ class FinanceSettings(models.Model):
     def get_solo(cls) -> FinanceSettings:
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class ScheduledTransaction(models.Model):
+    name = models.CharField(max_length=120)
+    transaction_type = models.CharField(
+        max_length=16,
+        choices=ScheduledTransactionType.choices,
+        db_index=True,
+    )
+    from_account = models.ForeignKey(
+        Account,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="outgoing_scheduled_transactions",
+    )
+    to_account = models.ForeignKey(
+        Account,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="incoming_scheduled_transactions",
+    )
+    category = models.CharField(max_length=120, blank=True, default="")
+    goal = models.ForeignKey(
+        Goal,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scheduled_transactions",
+    )
+    description = models.CharField(max_length=255, blank=True, default="")
+    amount = models.DecimalField(max_digits=18, decimal_places=2)
+    currency = models.CharField(max_length=3, choices=Currency.choices)
+    fx_rate = models.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        null=True,
+        blank=True,
+    )
+    frequency = models.CharField(
+        max_length=16,
+        choices=ScheduledFrequency.choices,
+    )
+    day_of_month = models.PositiveSmallIntegerField(null=True, blank=True)
+    second_day_of_month = models.PositiveSmallIntegerField(null=True, blank=True)
+    start_date = models.DateField()
+    next_run_date = models.DateField(null=True, blank=True, db_index=True)
+    end_date = models.DateField(null=True, blank=True)
+    posting_mode = models.CharField(
+        max_length=16,
+        choices=ScheduledPostingMode.choices,
+        default=ScheduledPostingMode.CONFIRM,
+    )
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_active", "next_run_date", "id"]
+        constraints = [
+            CheckConstraint(
+                condition=Q(amount__gt=Decimal("0.00")),
+                name="sched_amount_positive",
+            ),
+            CheckConstraint(
+                condition=Q(fx_rate__isnull=True) | Q(fx_rate__gt=Decimal("0")),
+                name="sched_fx_rate_positive_or_null",
+            ),
+            CheckConstraint(
+                condition=Q(day_of_month__isnull=True)
+                | Q(day_of_month__gte=1, day_of_month__lte=31),
+                name="sched_day_of_month_range",
+            ),
+            CheckConstraint(
+                condition=Q(second_day_of_month__isnull=True)
+                | Q(second_day_of_month__gte=1, second_day_of_month__lte=31),
+                name="sched_second_day_of_month_range",
+            ),
+            CheckConstraint(
+                condition=(
+                    Q(
+                        transaction_type=ScheduledTransactionType.EXPENSE,
+                        from_account__isnull=False,
+                        to_account__isnull=True,
+                    )
+                    | Q(
+                        transaction_type=ScheduledTransactionType.INCOME,
+                        from_account__isnull=True,
+                        to_account__isnull=False,
+                    )
+                    | Q(
+                        transaction_type=ScheduledTransactionType.TRANSFER,
+                        from_account__isnull=False,
+                        to_account__isnull=False,
+                    )
+                ),
+                name="sched_valid_account_sides_for_type",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Scheduled #{self.pk} {self.name} ({self.frequency})"
+
+
+class ScheduledOccurrence(models.Model):
+    rule = models.ForeignKey(
+        ScheduledTransaction,
+        on_delete=models.CASCADE,
+        related_name="occurrences",
+    )
+    scheduled_date = models.DateField(db_index=True)
+    status = models.CharField(
+        max_length=16,
+        choices=ScheduledOccurrenceStatus.choices,
+        default=ScheduledOccurrenceStatus.PENDING,
+        db_index=True,
+    )
+    transaction = models.ForeignKey(
+        Transaction,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="scheduled_occurrences",
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["scheduled_date", "id"]
+        constraints = [
+            UniqueConstraint(
+                fields=["rule", "scheduled_date"],
+                name="uniq_scheduled_rule_date",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Occurrence #{self.pk} rule={self.rule_id} {self.scheduled_date} [{self.status}]"

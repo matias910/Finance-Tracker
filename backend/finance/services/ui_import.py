@@ -29,9 +29,14 @@ from finance.models import (
     ImportBatch,
     ImportRowLog,
     ImportRowStatus,
+    ScheduledFrequency,
+    ScheduledPostingMode,
+    ScheduledTransaction,
+    ScheduledTransactionType,
     Transaction,
     TransactionType,
 )
+from finance.services.scheduled import compute_initial_next_run_date, validate_scheduled_rule
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_ZIP_UNCOMPRESSED_BYTES = 25 * 1024 * 1024  # 25 MB
@@ -101,6 +106,7 @@ def _import_structured_payload(
     goals_rows: list[dict[str, Any]],
     transactions_rows: list[dict[str, Any]],
     fx_rows: list[dict[str, Any]],
+    scheduled_rows: list[dict[str, Any]] | None = None,
     net_worth_floor_raw: Any | None,
     dry_run: bool,
 ) -> ImportReport:
@@ -110,6 +116,9 @@ def _import_structured_payload(
     valid_account_types = set(AccountType.values)
     valid_txn_types = set(TransactionType.values)
     valid_fx_sources = set(FxRateSource.values)
+    valid_sched_types = set(ScheduledTransactionType.values)
+    valid_sched_freqs = set(ScheduledFrequency.values)
+    valid_posting_modes = set(ScheduledPostingMode.values)
 
     with transaction.atomic():
         batch = ImportBatch.objects.create(
@@ -398,6 +407,124 @@ def _import_structured_payload(
             except (ValueError, ValidationError, IntegrityError) as exc:
                 record("transactions", idx, ImportRowStatus.REJECTED, str(exc))
 
+        # 5. Scheduled Transactions (optional — backward-compatible with older backups)
+        for idx, row in enumerate(scheduled_rows or [], start=1):
+            report.rows_read += 1
+            try:
+                name = str(row.get("name", "")).strip()
+                if not name:
+                    raise ValueError("Scheduled rule name is required.")
+                txn_type = str(row.get("transaction_type", "")).strip()
+                if txn_type not in valid_sched_types:
+                    raise ValueError(f"Unsupported scheduled transaction_type '{txn_type}'.")
+                currency = str(row.get("currency", "")).strip()
+                if currency not in valid_currencies:
+                    raise ValueError(f"Unsupported currency '{currency}'.")
+                amount = _strict_decimal(row.get("amount"), "amount")
+                if amount <= Decimal("0"):
+                    raise ValueError("Scheduled amount must be positive.")
+
+                fx_raw = row.get("fx_rate")
+                fx_rate = None
+                if fx_raw not in (None, ""):
+                    fx_rate = _strict_decimal(fx_raw, "fx_rate")
+                    if fx_rate <= Decimal("0"):
+                        raise ValueError("Scheduled fx_rate must be positive.")
+
+                freq = str(row.get("frequency", "")).strip()
+                if freq not in valid_sched_freqs:
+                    raise ValueError(f"Unsupported frequency '{freq}'.")
+                posting_mode = str(row.get("posting_mode", ScheduledPostingMode.CONFIRM)).strip()
+                if posting_mode not in valid_posting_modes:
+                    raise ValueError(f"Unsupported posting_mode '{posting_mode}'.")
+
+                start_date = _parse_iso_date(row.get("start_date"), "start_date")
+                end_raw = row.get("end_date")
+                end_date = (
+                    _parse_iso_date(end_raw, "end_date") if end_raw not in (None, "") else None
+                )
+                next_raw = row.get("next_run_date")
+                next_run_date = (
+                    _parse_iso_date(next_raw, "next_run_date")
+                    if next_raw not in (None, "")
+                    else None
+                )
+
+                dom_raw = row.get("day_of_month")
+                day_of_month = int(dom_raw) if dom_raw not in (None, "") else None
+                dom2_raw = row.get("second_day_of_month")
+                second_day_of_month = int(dom2_raw) if dom2_raw not in (None, "") else None
+
+                from_name = str(row.get("from_account") or "").strip()
+                to_name = str(row.get("to_account") or "").strip()
+                goal_name = str(row.get("goal") or "").strip()
+
+                from_acc = accounts_by_name.get(from_name) if from_name else None
+                if from_name and from_acc is None:
+                    raise ValueError(f"Unknown from_account '{from_name}'.")
+                to_acc = accounts_by_name.get(to_name) if to_name else None
+                if to_name and to_acc is None:
+                    raise ValueError(f"Unknown to_account '{to_name}'.")
+                goal_obj = goals_by_name.get(goal_name) if goal_name else None
+                if goal_name and goal_obj is None:
+                    raise ValueError(f"Unknown goal '{goal_name}'.")
+
+                is_active = _parse_bool(row.get("is_active", True), "is_active")
+                category = str(row.get("category") or "").strip()
+                description = str(row.get("description") or "").strip()
+
+                duplicate = ScheduledTransaction.objects.filter(
+                    name=name,
+                    transaction_type=txn_type,
+                    frequency=freq,
+                    start_date=start_date,
+                    amount=amount,
+                    currency=currency,
+                ).exists()
+                if duplicate:
+                    record(
+                        "scheduled_transactions",
+                        idx,
+                        ImportRowStatus.SKIPPED,
+                        "Scheduled rule already exists.",
+                    )
+                    continue
+
+                rule = ScheduledTransaction(
+                    name=name,
+                    transaction_type=txn_type,
+                    from_account=from_acc,
+                    to_account=to_acc,
+                    category="" if txn_type == ScheduledTransactionType.TRANSFER else category,
+                    goal=goal_obj,
+                    description=description,
+                    amount=amount,
+                    currency=currency,
+                    fx_rate=fx_rate,
+                    frequency=freq,
+                    day_of_month=day_of_month,
+                    second_day_of_month=second_day_of_month,
+                    start_date=start_date,
+                    next_run_date=next_run_date,
+                    end_date=end_date,
+                    posting_mode=posting_mode,
+                    is_active=is_active,
+                )
+                validate_scheduled_rule(rule)
+                if rule.next_run_date is None and rule.is_active:
+                    rule.next_run_date = compute_initial_next_run_date(rule)
+                rule.full_clean()
+                with transaction.atomic():
+                    rule.save()
+                record(
+                    "scheduled_transactions",
+                    idx,
+                    ImportRowStatus.ACCEPTED,
+                    "Scheduled rule imported.",
+                )
+            except (ValueError, ValidationError, IntegrityError) as exc:
+                record("scheduled_transactions", idx, ImportRowStatus.REJECTED, str(exc))
+
         batch.rows_read = report.rows_read
         batch.rows_accepted = report.rows_accepted
         batch.rows_rejected = report.rows_rejected
@@ -489,6 +616,7 @@ def import_uploaded_file(
             goals_rows=list(payload.get("goals") or []),
             transactions_rows=list(payload.get("transactions") or []),
             fx_rows=list(payload.get("fx_rates") or []),
+            scheduled_rows=list(payload.get("scheduled_transactions") or []),
             net_worth_floor_raw=(
                 settings_block.get("net_worth_floor_cop")
                 if isinstance(settings_block, dict)
@@ -534,6 +662,11 @@ def import_uploaded_file(
                     fx_rows=(
                         _read_csv_dicts(tmp_path / "fx_rates.csv")
                         if (tmp_path / "fx_rates.csv").exists()
+                        else []
+                    ),
+                    scheduled_rows=(
+                        _read_csv_dicts(tmp_path / "scheduled_transactions.csv")
+                        if (tmp_path / "scheduled_transactions.csv").exists()
                         else []
                     ),
                     net_worth_floor_raw=floor_raw,

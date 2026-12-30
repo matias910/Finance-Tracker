@@ -12,6 +12,11 @@ from finance.models import (
     Currency,
     FinanceSettings,
     Goal,
+    ScheduledFrequency,
+    ScheduledOccurrence,
+    ScheduledPostingMode,
+    ScheduledTransaction,
+    ScheduledTransactionType,
     Transaction,
     TransactionType,
 )
@@ -367,3 +372,202 @@ class FinanceSettingsSerializer(serializers.ModelSerializer):
         model = FinanceSettings
         fields = ["net_worth_floor_cop", "updated_at"]
         read_only_fields = ["updated_at"]
+
+
+class ScheduledTransactionReadSerializer(serializers.ModelSerializer):
+    amount = serializers.DecimalField(max_digits=18, decimal_places=2, coerce_to_string=True)
+    fx_rate = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        allow_null=True,
+        coerce_to_string=True,
+    )
+    from_account_name = serializers.SerializerMethodField()
+    to_account_name = serializers.SerializerMethodField()
+    goal_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ScheduledTransaction
+        fields = [
+            "id",
+            "name",
+            "transaction_type",
+            "from_account",
+            "from_account_name",
+            "to_account",
+            "to_account_name",
+            "category",
+            "goal",
+            "goal_name",
+            "description",
+            "amount",
+            "currency",
+            "fx_rate",
+            "frequency",
+            "day_of_month",
+            "second_day_of_month",
+            "start_date",
+            "next_run_date",
+            "end_date",
+            "posting_mode",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_from_account_name(self, obj: ScheduledTransaction) -> str | None:
+        return obj.from_account.name if obj.from_account_id and obj.from_account else None
+
+    def get_to_account_name(self, obj: ScheduledTransaction) -> str | None:
+        return obj.to_account.name if obj.to_account_id and obj.to_account else None
+
+    def get_goal_name(self, obj: ScheduledTransaction) -> str | None:
+        return obj.goal.name if obj.goal_id and obj.goal else None
+
+
+class ScheduledTransactionWriteSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
+    transaction_type = serializers.ChoiceField(choices=ScheduledTransactionType.choices)
+    from_account = serializers.PrimaryKeyRelatedField(
+        queryset=Account.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+    to_account = serializers.PrimaryKeyRelatedField(
+        queryset=Account.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+    category = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    goal = serializers.PrimaryKeyRelatedField(
+        queryset=Goal.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+    description = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )
+    amount = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        coerce_to_string=True,
+    )
+    currency = serializers.ChoiceField(choices=Currency.choices)
+    fx_rate = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        min_value=Decimal("0.000001"),
+        required=False,
+        allow_null=True,
+        coerce_to_string=True,
+    )
+    frequency = serializers.ChoiceField(choices=ScheduledFrequency.choices)
+    day_of_month = serializers.IntegerField(
+        min_value=1, max_value=31, required=False, allow_null=True
+    )
+    second_day_of_month = serializers.IntegerField(
+        min_value=1, max_value=31, required=False, allow_null=True
+    )
+    start_date = serializers.DateField()
+    end_date = serializers.DateField(required=False, allow_null=True)
+    posting_mode = serializers.ChoiceField(
+        choices=ScheduledPostingMode.choices,
+        required=False,
+        default=ScheduledPostingMode.CONFIRM,
+    )
+    is_active = serializers.BooleanField(required=False, default=True)
+
+
+class ScheduledOccurrenceReadSerializer(serializers.ModelSerializer):
+    rule_id = serializers.IntegerField(source="rule.id", read_only=True)
+    rule_name = serializers.CharField(source="rule.name", read_only=True)
+    transaction_type = serializers.CharField(source="rule.transaction_type", read_only=True)
+    from_account = serializers.IntegerField(source="rule.from_account_id", read_only=True)
+    from_account_name = serializers.SerializerMethodField()
+    to_account = serializers.IntegerField(source="rule.to_account_id", read_only=True)
+    to_account_name = serializers.SerializerMethodField()
+    category = serializers.CharField(source="rule.category", read_only=True)
+    goal = serializers.IntegerField(source="rule.goal_id", read_only=True)
+    goal_name = serializers.SerializerMethodField()
+    description = serializers.SerializerMethodField()
+    amount = serializers.DecimalField(
+        source="rule.amount", max_digits=18, decimal_places=2, coerce_to_string=True, read_only=True
+    )
+    currency = serializers.CharField(source="rule.currency", read_only=True)
+    fx_rate = serializers.DecimalField(
+        source="rule.fx_rate",
+        max_digits=18,
+        decimal_places=6,
+        allow_null=True,
+        coerce_to_string=True,
+        read_only=True,
+    )
+    frequency = serializers.CharField(source="rule.frequency", read_only=True)
+
+    class Meta:
+        model = ScheduledOccurrence
+        fields = [
+            "id",
+            "rule_id",
+            "rule_name",
+            "scheduled_date",
+            "status",
+            "transaction",
+            "resolved_at",
+            "transaction_type",
+            "from_account",
+            "from_account_name",
+            "to_account",
+            "to_account_name",
+            "category",
+            "goal",
+            "goal_name",
+            "description",
+            "amount",
+            "currency",
+            "fx_rate",
+            "frequency",
+        ]
+
+    def get_from_account_name(self, obj: ScheduledOccurrence) -> str | None:
+        return (
+            obj.rule.from_account.name
+            if obj.rule.from_account_id and obj.rule.from_account
+            else None
+        )
+
+    def get_to_account_name(self, obj: ScheduledOccurrence) -> str | None:
+        return obj.rule.to_account.name if obj.rule.to_account_id and obj.rule.to_account else None
+
+    def get_goal_name(self, obj: ScheduledOccurrence) -> str | None:
+        return obj.rule.goal.name if obj.rule.goal_id and obj.rule.goal else None
+
+    def get_description(self, obj: ScheduledOccurrence) -> str:
+        return (obj.rule.description or "").strip() or obj.rule.name
+
+
+class ScheduledOccurrenceConfirmSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        required=False,
+        allow_null=True,
+        coerce_to_string=True,
+    )
+    date = serializers.DateField(required=False, allow_null=True)
+    fx_rate = serializers.DecimalField(
+        max_digits=18,
+        decimal_places=6,
+        min_value=Decimal("0.000001"),
+        required=False,
+        allow_null=True,
+        coerce_to_string=True,
+    )
+    description = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )

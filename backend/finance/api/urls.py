@@ -21,6 +21,10 @@ from finance.api.views import (
     LoginView,
     LogoutView,
     MeView,
+    ScheduledDetailView,
+    ScheduledListCreateView,
+    ScheduledOccurrenceConfirmView,
+    ScheduledOccurrenceSkipView,
     SheetsStatusView,
     SheetsTestPingView,
     SyncVersionView,
@@ -59,6 +63,19 @@ urlpatterns = [
         "transactions/<int:pk>/",
         TransactionDetailView.as_view(),
         name="api-transaction-detail",
+    ),
+    # Scheduled & Recurring Transactions (V2 Milestone 7.1)
+    path("scheduled/", ScheduledListCreateView.as_view(), name="api-scheduled-list"),
+    path("scheduled/<int:pk>/", ScheduledDetailView.as_view(), name="api-scheduled-detail"),
+    path(
+        "scheduled/occurrences/<int:pk>/confirm/",
+        ScheduledOccurrenceConfirmView.as_view(),
+        name="api-scheduled-occurrence-confirm",
+    ),
+    path(
+        "scheduled/occurrences/<int:pk>/skip/",
+        ScheduledOccurrenceSkipView.as_view(),
+        name="api-scheduled-occurrence-skip",
     ),
     # Goals
     path("goals/", GoalListCreateView.as_view(), name="api-goal-list"),
