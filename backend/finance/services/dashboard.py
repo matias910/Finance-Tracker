@@ -8,7 +8,14 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from finance.models import CategoryCap, Currency, Transaction, TransactionType
+from finance.models import (
+    CategoryCap,
+    Currency,
+    ScheduledTransaction,
+    ScheduledTransactionType,
+    Transaction,
+    TransactionType,
+)
 from finance.services.fx import FxRateSnapshot, resolve_cop_equivalent
 from finance.services.goals import GoalMetrics, get_dashboard_goals
 from finance.services.ledger import (
@@ -173,6 +180,26 @@ def compute_period_cash_flow(
         spent_share_pct=spent_share_pct,
         transaction_count=len(txns),
     )
+
+
+def get_defined_expense_categories() -> list[str]:
+    """Return sorted distinct Expense categories across Transactions and Scheduled rules."""
+    txn_cats = (
+        Transaction.objects.filter(transaction_type=TransactionType.EXPENSE)
+        .exclude(category="")
+        .values_list("category", flat=True)
+    )
+    sched_cats = (
+        ScheduledTransaction.objects.filter(transaction_type=ScheduledTransactionType.EXPENSE)
+        .exclude(category="")
+        .values_list("category", flat=True)
+    )
+    by_lower: dict[str, str] = {}
+    for raw in list(txn_cats) + list(sched_cats):
+        trimmed = raw.strip()
+        if trimmed and trimmed.lower() not in by_lower:
+            by_lower[trimmed.lower()] = trimmed
+    return sorted(by_lower.values(), key=lambda s: s.lower())
 
 
 def _is_single_calendar_month(start_date: date | None, end_date: date | None) -> bool:

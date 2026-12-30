@@ -210,8 +210,16 @@ describe("V2 M7.2 Cash Insights & Soft Category Caps", () => {
       expect(screen.getByText("Dining")).toBeInTheDocument();
     });
 
+    // Strict <select> dropdown: excludes already-capped "Dining", includes uncapped "Groceries"
+    const categorySelect = screen.getByLabelText("Category");
+    expect(categorySelect.tagName).toBe("SELECT");
+    const optionValues = Array.from(categorySelect.querySelectorAll("option")).map((o) => o.value);
+    expect(optionValues).toContain("Groceries");
+    expect(optionValues).not.toContain("Dining");
+    expect(optionValues).not.toContain("Salary");
+
     // Add a new cap
-    await user.type(screen.getByLabelText("Category"), "Groceries");
+    await user.selectOptions(categorySelect, "Groceries");
     await user.type(screen.getByLabelText("Monthly Limit (COP)"), "800000");
     await user.click(screen.getByRole("button", { name: /Add Cap/i }));
     await waitFor(() => {
@@ -247,6 +255,32 @@ describe("V2 M7.2 Cash Insights & Soft Category Caps", () => {
         </AppSettingsProvider>
       </QueryClientProvider>,
     );
+    expect(screen.getByRole("button", { name: /Add Cap/i })).toBeDisabled();
+  });
+
+  it("disables the Add Cap form when all defined Expense categories are already capped", async () => {
+    vi.spyOn(api, "listCategoryCaps").mockResolvedValue([
+      {
+        id: 10,
+        category: "Dining",
+        monthly_limit_cop: "450000.00",
+        created_at: "2026-12-30T10:00:00Z",
+        updated_at: "2026-12-30T10:00:00Z",
+      },
+    ]);
+    vi.spyOn(api, "transactionCategories").mockResolvedValue({
+      expense: ["Dining"],
+      income: ["Salary"],
+    });
+
+    renderWithProviders(<CategoryCapsModal open={true} onClose={() => {}} isOffline={false} />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("All defined expense categories already have caps."),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("Category")).toBeDisabled();
     expect(screen.getByRole("button", { name: /Add Cap/i })).toBeDisabled();
   });
 });

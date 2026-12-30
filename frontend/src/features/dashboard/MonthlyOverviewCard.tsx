@@ -11,11 +11,41 @@ import {
 } from "recharts";
 
 import { prefersReducedMotion } from "../../components/motion";
-import { useFormatters } from "../../lib/appSettings";
+import { useAppSettings, useFormatters } from "../../lib/appSettings";
 import { useT } from "../../lib/i18n";
 import { toChartCoordinate } from "../../lib/money";
 import type { MonthlyOverviewRow, OverviewGranularity } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
+
+const MONTHS_EN = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const MONTHS_ES = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+];
 
 interface MonthlyOverviewCardProps {
   rows: MonthlyOverviewRow[];
@@ -26,6 +56,7 @@ interface MonthlyOverviewCardProps {
 
 interface BarDatum {
   label: string;
+  tickLabel: string;
   income: number;
   expenses: number;
   income_cop: string;
@@ -48,21 +79,31 @@ export function MonthlyOverviewCard({
   staggerIndex,
 }: MonthlyOverviewCardProps) {
   const fmt = useFormatters();
+  const { language } = useAppSettings();
   const t = useT();
   const animate = !prefersReducedMotion();
-  const data: BarDatum[] = useMemo(
-    () =>
-      rows.map((r) => ({
+  const data: BarDatum[] = useMemo(() => {
+    const months = language === "es" ? MONTHS_ES : MONTHS_EN;
+    const hasMultipleYears = new Set(rows.map((r) => r.year)).size > 1;
+    return rows.map((r, idx) => {
+      let tickLabel = r.label;
+      if (granularity === "monthly") {
+        const shortMonth = months[r.month - 1] ?? r.label;
+        const showYear = hasMultipleYears && (idx === 0 || r.year !== rows[idx - 1].year);
+        tickLabel = showYear ? `${shortMonth} '${String(r.year).slice(-2)}` : shortMonth;
+      }
+      return {
         label: r.label,
+        tickLabel,
         income: toChartCoordinate(r.income_cop),
         expenses: toChartCoordinate(r.expenses_cop),
         income_cop: r.income_cop,
         expenses_cop: r.expenses_cop,
         period_start: r.period_start,
         period_end: r.period_end,
-      })),
-    [rows],
-  );
+      };
+    });
+  }, [rows, granularity, language]);
 
   return (
     <DashboardCard
@@ -93,7 +134,9 @@ export function MonthlyOverviewCard({
             <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis
-                dataKey="label"
+                dataKey="tickLabel"
+                interval={data.length <= 8 ? 0 : "preserveStartEnd"}
+                padding={{ left: 12, right: 12 }}
                 tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}

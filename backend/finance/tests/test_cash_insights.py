@@ -320,10 +320,49 @@ def test_category_cap_crud_validation_upsert_and_sync_version():
     anon = APIClient()
     assert anon.get("/api/category-caps/").status_code == 403
 
+    nu = Account.objects.create(
+        name="Nu Main",
+        account_type=AccountType.BANK,
+        currency=Currency.COP,
+        opening_balance=Decimal("1000000.00"),
+        is_available=True,
+    )
+    # Define Expense categories across both Transaction and ScheduledTransaction
+    Transaction.objects.create(
+        date=date(2026, 12, 1),
+        transaction_type=TransactionType.EXPENSE,
+        from_account=nu,
+        category="Dining",
+        amount=Decimal("50000.00"),
+        currency=Currency.COP,
+    )
+    ScheduledTransaction.objects.create(
+        name="Bus Pass",
+        transaction_type=ScheduledTransactionType.EXPENSE,
+        from_account=nu,
+        category="Transport",
+        amount=Decimal("80000.00"),
+        currency=Currency.COP,
+        frequency=ScheduledFrequency.MONTHLY,
+        day_of_month=1,
+        start_date=date(2026, 12, 1),
+        next_run_date=date(2027, 1, 1),
+        is_active=True,
+    )
+    # Income-only category must NOT be accepted for Expense caps
+    Transaction.objects.create(
+        date=date(2026, 12, 1),
+        transaction_type=TransactionType.INCOME,
+        to_account=nu,
+        category="Salary",
+        amount=Decimal("3000000.00"),
+        currency=Currency.COP,
+    )
+
     client = _auth_client()
     v0 = get_sync_version()
 
-    # Reject non-positive and blank category
+    # Reject non-positive, blank, unknown, and Income-only category names
     assert (
         client.post(
             "/api/category-caps/",
@@ -340,11 +379,27 @@ def test_category_cap_crud_validation_upsert_and_sync_version():
         ).status_code
         == 400
     )
+    assert (
+        client.post(
+            "/api/category-caps/",
+            {"category": "MadeUpCategory", "monthly_limit_cop": "100000.00"},
+            format="json",
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/category-caps/",
+            {"category": "Salary", "monthly_limit_cop": "100000.00"},
+            format="json",
+        ).status_code
+        == 400
+    )
 
-    # Create with surrounding whitespace -> trimmed
+    # Create with surrounding whitespace & mixed case -> normalized to canonical "Dining"
     created = client.post(
         "/api/category-caps/",
-        {"category": "  Dining  ", "monthly_limit_cop": "450000.00"},
+        {"category": "  dining  ", "monthly_limit_cop": "450000.00"},
         format="json",
     )
     assert created.status_code == 201
@@ -357,15 +412,16 @@ def test_category_cap_crud_validation_upsert_and_sync_version():
     # Case-insensitive upsert updates existing cap instead of duplicating
     upserted = client.post(
         "/api/category-caps/",
-        {"category": "dining", "monthly_limit_cop": "500000.00"},
+        {"category": "DINING", "monthly_limit_cop": "500000.00"},
         format="json",
     )
     assert upserted.status_code == 200
     assert upserted.data["id"] == cap_id
+    assert upserted.data["category"] == "Dining"
     assert upserted.data["monthly_limit_cop"] == "500000.00"
     assert CategoryCap.objects.count() == 1
 
-    # Create second cap and test PATCH duplicate rejection
+    # Create second cap from ScheduledTransaction Expense category & test PATCH duplicate rejection
     other = client.post(
         "/api/category-caps/",
         {"category": "Transport", "monthly_limit_cop": "300000.00"},
@@ -392,7 +448,7 @@ def test_category_cap_crud_validation_upsert_and_sync_version():
     # List ordered by category
     listed = client.get("/api/category-caps/")
     assert listed.status_code == 200
-    assert [row["category"] for row in listed.data] == ["Transport", "dining"]
+    assert [row["category"] for row in listed.data] == ["Dining", "Transport"]
 
     # Delete bumps sync_version
     v2 = get_sync_version()

@@ -87,19 +87,20 @@ export function CategoryCapsModal({ open, onClose, isOffline = false }: Category
   const caps: CategoryCap[] = capsQuery.data ?? [];
   const expenseCategories = categoriesQuery.data?.expense ?? [];
   const cappedLower = new Set(caps.map((c) => c.category.trim().toLowerCase()));
-  const suggestedCategories = [
-    ...expenseCategories.filter((c) => !cappedLower.has(c.trim().toLowerCase())),
-    ...expenseCategories.filter((c) => cappedLower.has(c.trim().toLowerCase())),
-  ];
+  const uncappedCategories = expenseCategories.filter(
+    (c) => !cappedLower.has(c.trim().toLowerCase()),
+  );
+  const effectiveSelectedCategory = uncappedCategories.includes(categoryInput) ? categoryInput : "";
 
   const isBusy = upsertMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
+  const addFormDisabled = isOffline || isBusy || uncappedCategories.length === 0;
 
   const handleAddSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (isOffline) return;
+    if (addFormDisabled) return;
     setFormError(null);
 
-    const trimmedCat = categoryInput.trim();
+    const trimmedCat = effectiveSelectedCategory.trim();
     if (!trimmedCat) {
       setFormError(t("caps.invalidCategory"));
       return;
@@ -173,7 +174,7 @@ export function CategoryCapsModal({ open, onClose, isOffline = false }: Category
           </div>
 
           <div className="flex-1 space-y-5 overflow-y-auto p-5">
-            {/* Add / Upsert Form */}
+            {/* Add Cap Form (strictly locked to uncapped defined Expense categories) */}
             <form onSubmit={handleAddSubmit} className="space-y-3 rounded-2xl bg-surface-2 p-3.5">
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div>
@@ -183,21 +184,20 @@ export function CategoryCapsModal({ open, onClose, isOffline = false }: Category
                   >
                     {t("caps.category")}
                   </label>
-                  <input
+                  <select
                     id="cap-category-input"
-                    type="text"
-                    list="category-cap-suggestions"
-                    value={categoryInput}
+                    value={effectiveSelectedCategory}
                     onChange={(e) => setCategoryInput(e.target.value)}
-                    disabled={isOffline || isBusy}
-                    placeholder={t("caps.categoryPlaceholder")}
-                    className="mt-1 w-full rounded-xl border border-hairline-strong bg-canvas px-3 py-2 text-xs text-ink placeholder:text-subtle focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                  <datalist id="category-cap-suggestions">
-                    {suggestedCategories.map((cat) => (
-                      <option key={cat} value={cat} />
+                    disabled={addFormDisabled}
+                    className="mt-1 w-full rounded-xl border border-hairline-strong bg-canvas px-3 py-2 text-xs text-ink focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">{t("caps.selectCategory")}</option>
+                    {uncappedCategories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </div>
 
                 <div>
@@ -219,7 +219,7 @@ export function CategoryCapsModal({ open, onClose, isOffline = false }: Category
                         setLimitInput(formatDecimalInputDisplay(parsed, fmt.numberFormat));
                       }
                     }}
-                    disabled={isOffline || isBusy}
+                    disabled={addFormDisabled}
                     placeholder="450,000"
                     className="mt-1 w-full rounded-xl border border-hairline-strong bg-canvas px-3 py-2 text-xs text-ink tabular-nums placeholder:text-subtle focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   />
@@ -231,12 +231,16 @@ export function CategoryCapsModal({ open, onClose, isOffline = false }: Category
               <div className="flex items-center justify-between gap-2">
                 {isOffline ? (
                   <span className="text-[11px] text-subtle">{t("common.offlineDisabled")}</span>
+                ) : uncappedCategories.length === 0 && !categoriesQuery.isLoading ? (
+                  <span className="text-[11px] text-subtle">
+                    {expenseCategories.length === 0 ? t("caps.noCategories") : t("caps.allCapped")}
+                  </span>
                 ) : (
                   <span />
                 )}
                 <button
                   type="submit"
-                  disabled={isOffline || isBusy}
+                  disabled={addFormDisabled}
                   className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Plus className="h-3.5 w-3.5" />

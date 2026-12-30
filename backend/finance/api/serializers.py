@@ -21,6 +21,7 @@ from finance.models import (
     Transaction,
     TransactionType,
 )
+from finance.services.dashboard import get_defined_expense_categories
 from finance.services.fx import resolve_cop_equivalent
 from finance.services.money import ZERO
 
@@ -372,7 +373,11 @@ class CategoryCapWriteSerializer(serializers.Serializer):
         trimmed = value.strip()
         if not trimmed:
             raise serializers.ValidationError("Category name cannot be blank.")
-        return trimmed
+        canonical_by_lower = {c.lower(): c for c in get_defined_expense_categories()}
+        canonical = canonical_by_lower.get(trimmed.lower())
+        if canonical is None:
+            raise serializers.ValidationError("Category must be an existing Expense category.")
+        return canonical
 
 
 class MonthlyNetWorthPointSerializer(serializers.Serializer):

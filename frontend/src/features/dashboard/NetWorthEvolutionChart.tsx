@@ -10,11 +10,41 @@ import {
 } from "recharts";
 
 import { prefersReducedMotion } from "../../components/motion";
-import { useFormatters } from "../../lib/appSettings";
+import { useAppSettings, useFormatters } from "../../lib/appSettings";
 import { useT } from "../../lib/i18n";
 import { toChartCoordinate } from "../../lib/money";
 import type { MonthlyNetWorthPoint } from "../../lib/types";
 import { DashboardCard } from "./DashboardCard";
+
+const MONTHS_EN = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const MONTHS_ES = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+];
 
 interface NetWorthEvolutionChartProps {
   points: MonthlyNetWorthPoint[];
@@ -23,6 +53,7 @@ interface NetWorthEvolutionChartProps {
 
 interface ChartPoint {
   label: string;
+  tickLabel: string;
   value: number;
   net_worth_cop: string;
   cop_total: string;
@@ -31,19 +62,26 @@ interface ChartPoint {
 
 export function NetWorthEvolutionChart({ points, staggerIndex }: NetWorthEvolutionChartProps) {
   const fmt = useFormatters();
+  const { language } = useAppSettings();
   const t = useT();
   const animate = !prefersReducedMotion();
-  const data: ChartPoint[] = useMemo(
-    () =>
-      points.map((p) => ({
+  const data: ChartPoint[] = useMemo(() => {
+    const months = language === "es" ? MONTHS_ES : MONTHS_EN;
+    const hasMultipleYears = new Set(points.map((p) => p.year)).size > 1;
+    return points.map((p, idx) => {
+      const shortMonth = months[p.month - 1] ?? p.label;
+      const showYear = hasMultipleYears && (idx === 0 || p.year !== points[idx - 1].year);
+      const tickLabel = showYear ? `${shortMonth} '${String(p.year).slice(-2)}` : shortMonth;
+      return {
         label: p.label,
+        tickLabel,
         value: toChartCoordinate(p.net_worth_cop),
         net_worth_cop: p.net_worth_cop,
         cop_total: p.cop_total,
         usd_total: p.usd_total,
-      })),
-    [points],
-  );
+      };
+    });
+  }, [points, language]);
 
   return (
     <DashboardCard title={t("dash.netWorthEvolution")} staggerIndex={staggerIndex}>
@@ -63,7 +101,9 @@ export function NetWorthEvolutionChart({ points, staggerIndex }: NetWorthEvoluti
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis
-                dataKey="label"
+                dataKey="tickLabel"
+                interval={data.length <= 8 ? 0 : "preserveStartEnd"}
+                padding={{ left: 12, right: 12 }}
                 tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}

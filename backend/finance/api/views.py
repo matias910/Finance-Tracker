@@ -63,7 +63,7 @@ from finance.models import (
     Transaction,
     TransactionType,
 )
-from finance.services.dashboard import build_dashboard_report
+from finance.services.dashboard import build_dashboard_report, get_defined_expense_categories
 from finance.services.export import build_export_csv_zip, build_export_payload
 from finance.services.fx import (
     FxRateUnavailableError,
@@ -545,13 +545,7 @@ class TransactionCategoriesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
-        expense_cats = sorted(
-            set(
-                Transaction.objects.filter(transaction_type=TransactionType.EXPENSE)
-                .exclude(category="")
-                .values_list("category", flat=True)
-            )
-        )
+        expense_cats = get_defined_expense_categories()
         income_cats = sorted(
             set(
                 Transaction.objects.filter(transaction_type=TransactionType.INCOME)
