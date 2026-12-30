@@ -17,9 +17,10 @@ logger = logging.getLogger(__name__)
 WEBHOOK_TIMEOUT_SECONDS = 5
 
 
-def _serialize_transaction_row(txn: Transaction) -> dict[str, str]:
+def serialize_transaction_row(txn: Transaction) -> dict[str, str]:
     """Serialize a Transaction to the Google Sheets mirror webhook row shape."""
     return {
+        "app_id": str(txn.id),
         "date": txn.date.isoformat(),
         "transaction_type": str(txn.transaction_type),
         "from_account": txn.from_account.name if txn.from_account is not None else "",
@@ -32,6 +33,9 @@ def _serialize_transaction_row(txn: Transaction) -> dict[str, str]:
         "fx_rate": str(txn.fx_rate) if txn.fx_rate is not None else "",
         "transfer_id": txn.transfer_id or "",
     }
+
+
+_serialize_transaction_row = serialize_transaction_row
 
 
 def _post_webhook_payload(url: str, payload_bytes: bytes, row_count: int) -> None:
@@ -68,12 +72,12 @@ def _post_webhook_payload(url: str, payload_bytes: bytes, row_count: int) -> Non
         )
 
 
-def notify_sheets_new_transactions(transactions: list[Transaction]) -> None:
-    """Schedule a non-blocking webhook POST for newly created transactions after DB commit.
+def _schedule_sheets_webhook(action: str, rows: list[dict[str, Any]]) -> None:
+    """Schedule a non-blocking webhook POST for the given action and rows after DB commit.
 
-    Complete no-op if SHEETS_WEBHOOK_URL or SHEETS_WEBHOOK_SECRET is blank or transactions is empty.
+    Complete no-op if SHEETS_WEBHOOK_URL or SHEETS_WEBHOOK_SECRET is blank or rows is empty.
     """
-    if not transactions:
+    if not rows:
         return
 
     url = str(getattr(settings, "SHEETS_WEBHOOK_URL", "") or "").strip()
@@ -81,9 +85,9 @@ def notify_sheets_new_transactions(transactions: list[Transaction]) -> None:
     if not url or not secret:
         return
 
-    rows = [_serialize_transaction_row(txn) for txn in transactions]
     payload: dict[str, Any] = {
         "secret": secret,
+        "action": action,
         "rows": rows,
     }
     payload_bytes = json.dumps(payload).encode("utf-8")
@@ -99,6 +103,46 @@ def notify_sheets_new_transactions(transactions: list[Transaction]) -> None:
         thread.start()
 
     db_transaction.on_commit(_dispatch)
+
+
+def notify_sheets_new_transactions(transactions: list[Transaction]) -> None:
+    """Schedule a non-blocking webhook POST for newly created transactions after DB commit."""
+    if not transactions:
+        return
+    rows: list[dict[str, Any]] = [serialize_transaction_row(txn) for txn in transactions]
+    _schedule_sheets_webhook("create", rows)
+
+
+def notify_sheets_updated_transactions(
+    transactions: list[Transaction],
+    previous_snapshots: list[dict[str, Any]] | None = None,
+) -> None:
+    """Schedule a non-blocking webhook POST for updated transactions after DB commit.
+
+    Attaches ``match`` with the pre-update snapshot when provided so older pre-ID Sheet rows
+    can still be matched safely.
+    """
+    if not transactions:
+        return
+    rows: list[dict[str, Any]] = []
+    for idx, txn in enumerate(transactions):
+        row: dict[str, Any] = dict(serialize_transaction_row(txn))
+        if previous_snapshots is not None and idx < len(previous_snapshots):
+            prev = previous_snapshots[idx]
+            if prev:
+                row["match"] = prev
+        rows.append(row)
+    _schedule_sheets_webhook("update", rows)
+
+
+def notify_sheets_deleted_transactions(snapshots: list[dict[str, Any]]) -> None:
+    """Schedule a non-blocking webhook POST for deleted transactions after DB commit.
+
+    Callers must serialize snapshots BEFORE calling ``txn.delete()``.
+    """
+    if not snapshots:
+        return
+    _schedule_sheets_webhook("delete", list(snapshots))
 
 
 def is_sheets_webhook_configured() -> bool:

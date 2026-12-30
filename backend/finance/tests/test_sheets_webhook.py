@@ -180,6 +180,7 @@ def test_sheets_webhook_sends_exact_payload_for_single_transaction(
     assert resp.status_code == 201
     assert called.wait(timeout=2.0), "Webhook thread did not fire within timeout"
 
+    created_id = str(resp.json()["id"])
     assert captured["url"] == "https://script.google.com/macros/s/test/exec"
     assert captured["method"] == "POST"
     assert captured["content_type"] == "application/json; charset=utf-8"
@@ -187,8 +188,10 @@ def test_sheets_webhook_sends_exact_payload_for_single_transaction(
     assert captured["is_daemon"] is True
     assert captured["body"] == {
         "secret": "test-webhook-secret",
+        "action": "create",
         "rows": [
             {
+                "app_id": created_id,
                 "date": "2026-12-28",
                 "transaction_type": "Income",
                 "from_account": "",
@@ -254,10 +257,14 @@ def test_sheets_webhook_sends_both_legs_for_fx_transfer(
     assert called.wait(timeout=2.0), "Webhook thread did not fire within timeout"
     assert mock_urlopen.call_count == 1
     assert captured["timeout"] == 5
+    outgoing_id = str(resp.json()["outgoing"]["id"])
+    incoming_id = str(resp.json()["incoming"]["id"])
     assert captured["body"] == {
         "secret": "test-webhook-secret",
+        "action": "create",
         "rows": [
             {
+                "app_id": outgoing_id,
                 "date": "2026-12-29",
                 "transaction_type": "Transfer",
                 "from_account": "Nu Main",
@@ -271,6 +278,7 @@ def test_sheets_webhook_sends_both_legs_for_fx_transfer(
                 "transfer_id": "FX-010",
             },
             {
+                "app_id": incoming_id,
                 "date": "2026-12-29",
                 "transaction_type": "Transfer",
                 "from_account": "",
@@ -373,7 +381,7 @@ def test_sheets_webhook_network_failure_never_fails_api_and_logs_sanitized_warni
 
 
 @pytest.mark.django_db
-def test_sheets_webhook_does_not_fire_on_patch_or_delete(
+def test_sheets_webhook_fires_update_on_patch_and_delete_on_single_delete(
     settings,
     django_capture_on_commit_callbacks,
 ):
@@ -383,16 +391,20 @@ def test_sheets_webhook_does_not_fire_on_patch_or_delete(
     client: APIClient = fixtures["client"]  # type: ignore[assignment]
     cop_acct: Account = fixtures["cop_acct"]  # type: ignore[assignment]
 
-    called = threading.Event()
+    captured_bodies: list[dict[str, object]] = []
+    event = threading.Event()
 
     def fake_urlopen(req, timeout=None):
-        called.set()
+        captured_bodies.append(json.loads(req.data.decode("utf-8")))
+        event.set()
         return _make_mock_response(200)
 
     with patch(
         "finance.services.sheets_webhook.urllib.request.urlopen",
         side_effect=fake_urlopen,
     ) as mock_urlopen:
+        # 1. Create
+        event.clear()
         with django_capture_on_commit_callbacks(execute=True):
             create_resp = client.post(
                 "/api/transactions/",
@@ -408,19 +420,171 @@ def test_sheets_webhook_does_not_fire_on_patch_or_delete(
                 format="json",
             )
         assert create_resp.status_code == 201
-        assert called.wait(timeout=2.0)
-        assert mock_urlopen.call_count == 1
-
+        assert event.wait(timeout=2.0)
         txn_id = create_resp.json()["id"]
+
+        # 2. Patch -> action: "update" with match snapshot
+        event.clear()
         with django_capture_on_commit_callbacks(execute=True):
             patch_resp = client.patch(
                 f"/api/transactions/{txn_id}/",
-                {"description": "Updated dinner"},
+                {"description": "Updated dinner", "amount": "52000.00"},
                 format="json",
             )
-            assert patch_resp.status_code == 200
+        assert patch_resp.status_code == 200
+        assert event.wait(timeout=2.0)
 
+        # 3. Delete -> action: "delete" with pre-delete snapshot
+        event.clear()
+        with django_capture_on_commit_callbacks(execute=True):
             delete_resp = client.delete(f"/api/transactions/{txn_id}/")
-            assert delete_resp.status_code == 204
+        assert delete_resp.status_code == 204
+        assert event.wait(timeout=2.0)
 
-    assert mock_urlopen.call_count == 1
+    assert mock_urlopen.call_count == 3
+    assert captured_bodies[0]["action"] == "create"
+    assert captured_bodies[1] == {
+        "secret": "test-webhook-secret",
+        "action": "update",
+        "rows": [
+            {
+                "app_id": str(txn_id),
+                "date": "2026-12-28",
+                "transaction_type": "Expense",
+                "from_account": "Nu Main",
+                "to_account": "",
+                "category": "Food",
+                "description": "Updated dinner",
+                "amount": "52000.00",
+                "currency": "COP",
+                "goal": "",
+                "fx_rate": "",
+                "transfer_id": "",
+                "match": {
+                    "app_id": str(txn_id),
+                    "date": "2026-12-28",
+                    "transaction_type": "Expense",
+                    "from_account": "Nu Main",
+                    "to_account": "",
+                    "category": "Food",
+                    "description": "Dinner",
+                    "amount": "45000.00",
+                    "currency": "COP",
+                    "goal": "",
+                    "fx_rate": "",
+                    "transfer_id": "",
+                },
+            }
+        ],
+    }
+    assert captured_bodies[2] == {
+        "secret": "test-webhook-secret",
+        "action": "delete",
+        "rows": [
+            {
+                "app_id": str(txn_id),
+                "date": "2026-12-28",
+                "transaction_type": "Expense",
+                "from_account": "Nu Main",
+                "to_account": "",
+                "category": "Food",
+                "description": "Updated dinner",
+                "amount": "52000.00",
+                "currency": "COP",
+                "goal": "",
+                "fx_rate": "",
+                "transfer_id": "",
+            }
+        ],
+    }
+
+
+@pytest.mark.django_db
+def test_sheets_webhook_fires_delete_for_both_legs_of_linked_fx_transfer(
+    settings,
+    django_capture_on_commit_callbacks,
+):
+    settings.SHEETS_WEBHOOK_URL = "https://script.google.com/macros/s/test/exec"
+    settings.SHEETS_WEBHOOK_SECRET = "test-webhook-secret"
+    fixtures = _setup_api_fixtures()
+    client: APIClient = fixtures["client"]  # type: ignore[assignment]
+    cop_acct: Account = fixtures["cop_acct"]  # type: ignore[assignment]
+    usd_acct: Account = fixtures["usd_acct"]  # type: ignore[assignment]
+    goal: Goal = fixtures["goal"]  # type: ignore[assignment]
+
+    captured_bodies: list[dict[str, object]] = []
+    event = threading.Event()
+
+    def fake_urlopen(req, timeout=None):
+        captured_bodies.append(json.loads(req.data.decode("utf-8")))
+        event.set()
+        return _make_mock_response(200)
+
+    with patch(
+        "finance.services.sheets_webhook.urllib.request.urlopen",
+        side_effect=fake_urlopen,
+    ):
+        event.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            create_resp = client.post(
+                "/api/transactions/fx-transfer/",
+                {
+                    "date": "2026-12-29",
+                    "from_account": cop_acct.id,
+                    "to_account": usd_acct.id,
+                    "from_amount": "400000.00",
+                    "to_amount": "100.00",
+                    "fx_rate": "4000.000000",
+                    "description": "Buy USD for trip",
+                    "goal": goal.id,
+                    "transfer_id": "FX-020",
+                },
+                format="json",
+            )
+        assert create_resp.status_code == 201
+        assert event.wait(timeout=2.0)
+
+        outgoing_id = create_resp.json()["outgoing"]["id"]
+        incoming_id = create_resp.json()["incoming"]["id"]
+
+        event.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            delete_resp = client.delete(f"/api/transactions/{outgoing_id}/?delete_linked=true")
+        assert delete_resp.status_code == 204
+        assert event.wait(timeout=2.0)
+
+    assert len(captured_bodies) == 2
+    assert captured_bodies[1] == {
+        "secret": "test-webhook-secret",
+        "action": "delete",
+        "rows": [
+            {
+                "app_id": str(outgoing_id),
+                "date": "2026-12-29",
+                "transaction_type": "Transfer",
+                "from_account": "Nu Main",
+                "to_account": "",
+                "category": "Transfer",
+                "description": "Buy USD for trip",
+                "amount": "400000.00",
+                "currency": "COP",
+                "goal": "",
+                "fx_rate": "4000.000000",
+                "transfer_id": "FX-020",
+            },
+            {
+                "app_id": str(incoming_id),
+                "date": "2026-12-29",
+                "transaction_type": "Transfer",
+                "from_account": "",
+                "to_account": "Arq USD",
+                "category": "Transfer",
+                "description": "Buy USD for trip",
+                "amount": "100.00",
+                "currency": "USD",
+                "goal": "Japan Trip",
+                "fx_rate": "4000.000000",
+                "transfer_id": "FX-020",
+            },
+        ],
+    }

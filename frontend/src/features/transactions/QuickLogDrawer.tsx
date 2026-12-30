@@ -1,7 +1,12 @@
 import { type FormEvent, useMemo, useState } from "react";
 import { ArrowLeftRight, Check, Lock, X } from "lucide-react";
 
-import { Collapsible, useAnimatedPresence, type PresenceState } from "../../components/motion";
+import {
+  Collapsible,
+  ModalPortal,
+  useAnimatedPresence,
+  type PresenceState,
+} from "../../components/motion";
 import { ApiError } from "../../lib/api";
 import {
   getLastFromAccountId,
@@ -81,7 +86,11 @@ export function QuickLogDrawer(props: QuickLogDrawerProps) {
 
   if (!mounted) return null;
 
-  return <QuickLogDrawerContent {...props} presenceState={state} />;
+  return (
+    <ModalPortal>
+      <QuickLogDrawerContent {...props} presenceState={state} />
+    </ModalPortal>
+  );
 }
 
 function QuickLogDrawerContent({

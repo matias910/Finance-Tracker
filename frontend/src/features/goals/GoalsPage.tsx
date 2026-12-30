@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Pencil, Plus, Trash2, X } from "lucide-react";
 
-import { useAnimatedPresence } from "../../components/motion";
+import { ModalPortal, useAnimatedPresence } from "../../components/motion";
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getGoalIconBadge } from "../../lib/categoryIcons";
@@ -393,128 +393,130 @@ export function GoalsPage() {
 
       {/* Create / Edit Modal */}
       {modalPresence.mounted && (
-        <div
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-            modalPresence.state === "exiting" ? "pointer-events-none" : ""
-          }`}
-          role="dialog"
-          aria-modal="true"
-        >
+        <ModalPortal>
           <div
-            aria-hidden="true"
-            onClick={() => setModalOpen(false)}
-            className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
-              modalPresence.state === "open" ? "opacity-100" : "opacity-0"
+            className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+              modalPresence.state === "exiting" ? "pointer-events-none" : ""
             }`}
-          />
-          <div
-            className={`relative z-10 w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
-              modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
-            }`}
+            role="dialog"
+            aria-modal="true"
           >
-            <div className="flex items-center justify-between border-b border-hairline pb-3">
-              <h2 className="text-base font-semibold text-ink">
-                {editing ? "Edit Goal" : "New Goal"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close goal modal"
-                className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
-              <div>
-                <label className="mb-1 block text-muted" htmlFor="goal-name">
-                  Goal Name
-                </label>
-                <input
-                  id="goal-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
-                />
+            <div
+              aria-hidden="true"
+              onClick={() => setModalOpen(false)}
+              className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+                modalPresence.state === "open" ? "opacity-100" : "opacity-0"
+              }`}
+            />
+            <div
+              className={`relative z-10 w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+                modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-hairline pb-3">
+                <h2 className="text-base font-semibold text-ink">
+                  {editing ? "Edit Goal" : "New Goal"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  aria-label="Close goal modal"
+                  className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
                 <div>
-                  <label className="mb-1 block text-muted" htmlFor="goal-target">
-                    Target Amount
+                  <label className="mb-1 block text-muted" htmlFor="goal-name">
+                    Goal Name
                   </label>
                   <input
-                    id="goal-target"
+                    id="goal-name"
                     type="text"
-                    inputMode="decimal"
                     required
-                    value={targetAmount}
-                    onChange={(e) => setTargetAmount(e.target.value)}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-muted" htmlFor="goal-target">
+                      Target Amount
+                    </label>
+                    <input
+                      id="goal-target"
+                      type="text"
+                      inputMode="decimal"
+                      required
+                      value={targetAmount}
+                      onChange={(e) => setTargetAmount(e.target.value)}
+                      className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-muted" htmlFor="goal-currency">
+                      Currency
+                    </label>
+                    <select
+                      id="goal-currency"
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value as Currency)}
+                      className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
+                    >
+                      <option value="COP">COP</option>
+                      <option value="USD">USD</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-muted" htmlFor="goal-deadline">
+                    Deadline
+                  </label>
+                  <input
+                    id="goal-deadline"
+                    type="date"
+                    required
+                    value={deadline}
+                    onChange={(e) => setDeadline(e.target.value)}
                     className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
                   />
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-muted" htmlFor="goal-currency">
-                    Currency
-                  </label>
-                  <select
-                    id="goal-currency"
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as Currency)}
-                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
+                {formError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
                   >
-                    <option value="COP">COP</option>
-                    <option value="USD">USD</option>
-                  </select>
+                    {formError}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={createMutation.isPending || updateMutation.isPending}
+                    className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
+                  >
+                    {editing ? "Save Changes" : "Create Goal"}
+                  </button>
                 </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-muted" htmlFor="goal-deadline">
-                  Deadline
-                </label>
-                <input
-                  id="goal-deadline"
-                  type="date"
-                  required
-                  value={deadline}
-                  onChange={(e) => setDeadline(e.target.value)}
-                  className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
-                />
-              </div>
-
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
-                >
-                  {formError}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
-                  className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
-                >
-                  {editing ? "Save Changes" : "Create Goal"}
-                </button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

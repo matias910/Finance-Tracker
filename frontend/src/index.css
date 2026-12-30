@@ -196,7 +196,7 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -207,7 +207,7 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -256,21 +256,21 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .motion-page-enter {
-  animation: m3-page-enter 180ms var(--ease-decelerate) both;
+  animation: m3-page-enter 180ms var(--ease-decelerate) backwards;
 }
 
 .motion-card-enter {
-  animation: m3-card-enter var(--dur-med) var(--ease-decelerate) both;
+  animation: m3-card-enter var(--dur-med) var(--ease-decelerate) backwards;
   animation-delay: var(--stagger-delay, 0ms);
 }
 
 .motion-subtle-fade {
-  animation: m3-subtle-fade var(--dur-fast) var(--ease-decelerate) both;
+  animation: m3-subtle-fade var(--dur-fast) var(--ease-decelerate) backwards;
 }
 
 /* Scoped theme/accent color transition — strictly color/surface properties, never layout/transform */

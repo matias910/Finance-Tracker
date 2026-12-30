@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 
-import { useAnimatedPresence } from "../../components/motion";
+import { ModalPortal, useAnimatedPresence } from "../../components/motion";
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getAccountTypeIconBadge } from "../../lib/categoryIcons";
@@ -395,161 +395,163 @@ export function AccountsPage() {
 
       {/* Create / Edit Modal */}
       {modalPresence.mounted && (
-        <div
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-            modalPresence.state === "exiting" ? "pointer-events-none" : ""
-          }`}
-          role="dialog"
-          aria-modal="true"
-        >
+        <ModalPortal>
           <div
-            aria-hidden="true"
-            onClick={() => setModalOpen(false)}
-            className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
-              modalPresence.state === "open" ? "opacity-100" : "opacity-0"
+            className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+              modalPresence.state === "exiting" ? "pointer-events-none" : ""
             }`}
-          />
-          <div
-            className={`relative z-10 w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
-              modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
-            }`}
+            role="dialog"
+            aria-modal="true"
           >
-            <div className="flex items-center justify-between border-b border-hairline pb-3">
-              <h2 className="text-base font-semibold text-ink">
-                {editing ? "Edit Account" : "New Account"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close account modal"
-                className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
-              <div>
-                <label className="mb-1 block text-muted" htmlFor="acc-name">
-                  Account Name
-                </label>
-                <input
-                  id="acc-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-muted" htmlFor="acc-type">
-                    Type
-                  </label>
-                  <select
-                    id="acc-type"
-                    value={accountType}
-                    onChange={(e) => setAccountType(e.target.value as AccountType)}
-                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
-                  >
-                    {ACCOUNT_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-muted" htmlFor="acc-currency">
-                    Currency
-                  </label>
-                  <select
-                    id="acc-currency"
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value as Currency)}
-                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
-                  >
-                    <option value="COP">COP</option>
-                    <option value="USD">USD</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-muted" htmlFor="acc-opening">
-                  Opening Balance
-                </label>
-                <input
-                  id="acc-opening"
-                  type="text"
-                  inputMode="decimal"
-                  value={openingBalance}
-                  onChange={(e) => setOpeningBalance(e.target.value)}
-                  className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-2 pt-1">
-                <label className="flex items-center gap-2 text-ink">
-                  <input
-                    type="checkbox"
-                    checked={isAvailable}
-                    onChange={(e) => setIsAvailable(e.target.checked)}
-                    className="accent-accent"
-                  />
-                  <span>Count in Available COP</span>
-                </label>
-                <label className="flex items-center gap-2 text-ink">
-                  <input
-                    type="checkbox"
-                    checked={includeInNetWorth}
-                    onChange={(e) => setIncludeInNetWorth(e.target.checked)}
-                    className="accent-accent"
-                  />
-                  <span>Include in Net Worth</span>
-                </label>
-                <label className="flex items-center gap-2 text-ink">
-                  <input
-                    type="checkbox"
-                    checked={isActive}
-                    onChange={(e) => setIsActive(e.target.checked)}
-                    className="accent-accent"
-                  />
-                  <span>Active account</span>
-                </label>
-              </div>
-
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
-                >
-                  {formError}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
+            <div
+              aria-hidden="true"
+              onClick={() => setModalOpen(false)}
+              className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+                modalPresence.state === "open" ? "opacity-100" : "opacity-0"
+              }`}
+            />
+            <div
+              className={`relative z-10 w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+                modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-hairline pb-3">
+                <h2 className="text-base font-semibold text-ink">
+                  {editing ? "Edit Account" : "New Account"}
+                </h2>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
+                  aria-label="Close account modal"
+                  className="rounded-lg p-1 text-muted hover:bg-surface-hover hover:text-ink"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
-                  className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
-                >
-                  {editing ? "Save Changes" : "Create Account"}
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
+                <div>
+                  <label className="mb-1 block text-muted" htmlFor="acc-name">
+                    Account Name
+                  </label>
+                  <input
+                    id="acc-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-muted" htmlFor="acc-type">
+                      Type
+                    </label>
+                    <select
+                      id="acc-type"
+                      value={accountType}
+                      onChange={(e) => setAccountType(e.target.value as AccountType)}
+                      className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
+                    >
+                      {ACCOUNT_TYPES.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-muted" htmlFor="acc-currency">
+                      Currency
+                    </label>
+                    <select
+                      id="acc-currency"
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value as Currency)}
+                      className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
+                    >
+                      <option value="COP">COP</option>
+                      <option value="USD">USD</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-muted" htmlFor="acc-opening">
+                    Opening Balance
+                  </label>
+                  <input
+                    id="acc-opening"
+                    type="text"
+                    inputMode="decimal"
+                    value={openingBalance}
+                    onChange={(e) => setOpeningBalance(e.target.value)}
+                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <label className="flex items-center gap-2 text-ink">
+                    <input
+                      type="checkbox"
+                      checked={isAvailable}
+                      onChange={(e) => setIsAvailable(e.target.checked)}
+                      className="accent-accent"
+                    />
+                    <span>Count in Available COP</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-ink">
+                    <input
+                      type="checkbox"
+                      checked={includeInNetWorth}
+                      onChange={(e) => setIncludeInNetWorth(e.target.checked)}
+                      className="accent-accent"
+                    />
+                    <span>Include in Net Worth</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-ink">
+                    <input
+                      type="checkbox"
+                      checked={isActive}
+                      onChange={(e) => setIsActive(e.target.checked)}
+                      className="accent-accent"
+                    />
+                    <span>Active account</span>
+                  </label>
+                </div>
+
+                {formError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
+                  >
+                    {formError}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={createMutation.isPending || updateMutation.isPending}
+                    className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
+                  >
+                    {editing ? "Save Changes" : "Create Account"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

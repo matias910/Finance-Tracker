@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Trash2, X } from "lucide-react";
 
-import { useAnimatedPresence, type PresenceState } from "../../components/motion";
+import { ModalPortal, useAnimatedPresence, type PresenceState } from "../../components/motion";
 import { ApiError } from "../../lib/api";
 import type {
   Account,
@@ -43,11 +43,13 @@ export function TransactionFormModal(props: TransactionFormModalProps) {
   if (!mounted) return null;
 
   return (
-    <TransactionFormModalContent
-      key={props.editing ? `edit-${props.editing.id}` : "new"}
-      {...props}
-      presenceState={state}
-    />
+    <ModalPortal>
+      <TransactionFormModalContent
+        key={props.editing ? `edit-${props.editing.id}` : "new"}
+        {...props}
+        presenceState={state}
+      />
+    </ModalPortal>
   );
 }
 

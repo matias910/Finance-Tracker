@@ -63,8 +63,11 @@ from finance.services.ledger import compute_account_balances
 from finance.services.money import ZERO
 from finance.services.sheets_webhook import (
     is_sheets_webhook_configured,
+    notify_sheets_deleted_transactions,
     notify_sheets_new_transactions,
+    notify_sheets_updated_transactions,
     send_sheets_test_ping,
+    serialize_transaction_row,
 )
 from finance.services.sync import get_sync_version
 from finance.services.ui_import import UiImportError, import_uploaded_file
@@ -433,10 +436,13 @@ class TransactionDetailView(APIView):
         serializer = TransactionWriteSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
 
+        prev_snapshot = serialize_transaction_row(txn)
         try:
             txn = update_transaction(txn, serializer.validated_data)
         except DjangoValidationError as exc:
             return _django_validation_response(exc)
+
+        notify_sheets_updated_transactions([txn], [prev_snapshot])
 
         try:
             ref_rate = resolve_live_fx_rate().rate
@@ -445,13 +451,24 @@ class TransactionDetailView(APIView):
         return Response(TransactionReadSerializer(txn, context={"reference_rate": ref_rate}).data)
 
     def delete(self, request: Request, pk: int) -> Response:
-        txn = get_object_or_404(Transaction, pk=pk)
+        txn = get_object_or_404(
+            Transaction.objects.select_related("from_account", "to_account", "goal"),
+            pk=pk,
+        )
         delete_linked = request.query_params.get("delete_linked", "").strip().lower() == "true"
         with db_transaction.atomic():
             if delete_linked and txn.transfer_id:
+                linked_txns = list(
+                    Transaction.objects.select_related("from_account", "to_account", "goal")
+                    .filter(transfer_id=txn.transfer_id)
+                    .order_by("id")
+                )
+                snapshots = [serialize_transaction_row(item) for item in linked_txns]
                 Transaction.objects.filter(transfer_id=txn.transfer_id).delete()
             else:
+                snapshots = [serialize_transaction_row(txn)]
                 txn.delete()
+            notify_sheets_deleted_transactions(snapshots)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

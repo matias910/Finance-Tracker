@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { X } from "lucide-react";
 
-import { useAnimatedPresence, type PresenceState } from "../../components/motion";
+import { ModalPortal, useAnimatedPresence, type PresenceState } from "../../components/motion";
 import { ApiError } from "../../lib/api";
 import type { Account, FxTransferPayload, GoalMetrics } from "../../lib/types";
 
@@ -25,7 +25,11 @@ export function FxTransferModal(props: FxTransferModalProps) {
 
   if (!mounted) return null;
 
-  return <FxTransferModalContent {...props} presenceState={state} />;
+  return (
+    <ModalPortal>
+      <FxTransferModalContent {...props} presenceState={state} />
+    </ModalPortal>
+  );
 }
 
 function FxTransferModalContent({

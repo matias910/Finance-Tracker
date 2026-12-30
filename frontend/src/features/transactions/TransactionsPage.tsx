@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 
-import { Collapsible, useAnimatedPresence } from "../../components/motion";
+import { Collapsible, ModalPortal, useAnimatedPresence } from "../../components/motion";
 import { api } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
 import { getCategoryIconBadge } from "../../lib/categoryIcons";
@@ -738,66 +738,68 @@ export function TransactionsPage() {
 
       {/* Delete Confirmation Modal */}
       {deletePresence.mounted && activeDeleteTarget && (
-        <div
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
-            deletePresence.state === "exiting" ? "pointer-events-none" : ""
-          }`}
-          role="dialog"
-          aria-modal="true"
-        >
+        <ModalPortal>
           <div
-            aria-hidden="true"
-            onClick={() => setDeleteTarget(null)}
-            className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
-              deletePresence.state === "open" ? "opacity-100" : "opacity-0"
+            className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${
+              deletePresence.state === "exiting" ? "pointer-events-none" : ""
             }`}
-          />
-          <div
-            className={`relative z-10 w-full max-w-sm rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
-              deletePresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
-            }`}
+            role="dialog"
+            aria-modal="true"
           >
-            <h3 className="text-sm font-semibold text-ink">Delete Transaction?</h3>
-            <p className="mt-2 text-xs text-muted">
-              Delete {activeDeleteTarget.transaction_type} of{" "}
-              <strong className="text-ink tabular-nums">
-                {fmt.money(activeDeleteTarget.amount, activeDeleteTarget.currency)}
-              </strong>{" "}
-              on {fmt.date(activeDeleteTarget.date)}?
-            </p>
-            <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="rounded-xl bg-surface-2 px-3.5 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
-              >
-                Cancel
-              </button>
-              {activeDeleteTarget.transfer_id && (
+            <div
+              aria-hidden="true"
+              onClick={() => setDeleteTarget(null)}
+              className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+                deletePresence.state === "open" ? "opacity-100" : "opacity-0"
+              }`}
+            />
+            <div
+              className={`relative z-10 w-full max-w-sm rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+                deletePresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+              }`}
+            >
+              <h3 className="text-sm font-semibold text-ink">Delete Transaction?</h3>
+              <p className="mt-2 text-xs text-muted">
+                Delete {activeDeleteTarget.transaction_type} of{" "}
+                <strong className="text-ink tabular-nums">
+                  {fmt.money(activeDeleteTarget.amount, activeDeleteTarget.currency)}
+                </strong>{" "}
+                on {fmt.date(activeDeleteTarget.date)}?
+              </p>
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  className="rounded-xl bg-surface-2 px-3.5 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
+                >
+                  Cancel
+                </button>
+                {activeDeleteTarget.transfer_id && (
+                  <button
+                    type="button"
+                    disabled={deleteMutation.isPending}
+                    onClick={() =>
+                      deleteMutation.mutate({ id: activeDeleteTarget.id, deleteLinked: true })
+                    }
+                    className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white transition hover:opacity-90 active:scale-[0.97]"
+                  >
+                    Delete Linked Pair ({activeDeleteTarget.transfer_id})
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={deleteMutation.isPending}
                   onClick={() =>
-                    deleteMutation.mutate({ id: activeDeleteTarget.id, deleteLinked: true })
+                    deleteMutation.mutate({ id: activeDeleteTarget.id, deleteLinked: false })
                   }
                   className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white transition hover:opacity-90 active:scale-[0.97]"
                 >
-                  Delete Linked Pair ({activeDeleteTarget.transfer_id})
+                  Delete Row
                 </button>
-              )}
-              <button
-                type="button"
-                disabled={deleteMutation.isPending}
-                onClick={() =>
-                  deleteMutation.mutate({ id: activeDeleteTarget.id, deleteLinked: false })
-                }
-                className="rounded-xl bg-expense px-3.5 py-2 text-xs font-medium text-white transition hover:opacity-90 active:scale-[0.97]"
-              >
-                Delete Row
-              </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

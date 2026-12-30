@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { RefreshCw, RotateCcw, X } from "lucide-react";
 
-import { useAnimatedPresence, type PresenceState } from "../../components/motion";
+import { ModalPortal, useAnimatedPresence, type PresenceState } from "../../components/motion";
 import { useFormatters } from "../../lib/appSettings";
 import type { FxRateSnapshot } from "../../lib/types";
 
@@ -21,7 +21,11 @@ export function FxPopover(props: FxPopoverProps) {
 
   if (!mounted) return null;
 
-  return <FxPopoverContent {...props} presenceState={state} />;
+  return (
+    <ModalPortal>
+      <FxPopoverContent {...props} presenceState={state} />
+    </ModalPortal>
+  );
 }
 
 function FxPopoverContent({

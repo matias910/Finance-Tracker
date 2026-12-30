@@ -1,4 +1,5 @@
 export { Collapsible } from "./Collapsible";
+export { ModalPortal } from "./ModalPortal";
 export {
   prefersReducedMotion,
   useAnimatedPresence,
