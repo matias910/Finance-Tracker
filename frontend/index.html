@@ -27,6 +27,15 @@
             graphite: 1,
           };
           document.documentElement.dataset.accent = validAccents[accent] ? accent : "emerald";
+          var atmosphere = window.localStorage.getItem("ft:atmosphere") || "midnight";
+          var validAtmospheres = {
+            midnight: 1,
+            twilight: 1,
+            obsidian: 1,
+          };
+          document.documentElement.dataset.atmosphere = validAtmospheres[atmosphere]
+            ? atmosphere
+            : "midnight";
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {
             meta.setAttribute("content", isDark ? "#0D0F10" : "#F3F4F1");
@@ -34,6 +43,7 @@
         } catch (e) {
           document.documentElement.classList.add("dark");
           document.documentElement.dataset.accent = "emerald";
+          document.documentElement.dataset.atmosphere = "midnight";
         }
       })();
     </script>

@@ -20,11 +20,39 @@ import {
   type DateFormatPreference,
   type NumberFormatPreference,
 } from "./money";
+import {
+  getAtmospherePreference,
+  setAtmospherePreference,
+  type AtmospherePreference,
+} from "./preferences";
 import type { Currency } from "./types";
 
+export type { AtmospherePreference };
 export type ThemePreference = "dark" | "light" | "system";
 export type LanguagePreference = "en" | "es";
 export type AccentPreset = "emerald" | "slate" | "sage" | "terracotta" | "indigo" | "graphite";
+
+export const ATMOSPHERE_PRESETS: {
+  value: AtmospherePreference;
+  swatchDark: string;
+  swatchLight: string;
+}[] = [
+  {
+    value: "midnight",
+    swatchDark: "radial-gradient(circle at 30% 25%, #125849 0%, #0c1919 60%, #090b0d 100%)",
+    swatchLight: "radial-gradient(circle at 30% 25%, #c7e4db 0%, #e7efec 62%, #f3f5f4 100%)",
+  },
+  {
+    value: "twilight",
+    swatchDark: "radial-gradient(circle at 30% 25%, #3c2f5c 0%, #1c1d30 58%, #0b0c10 100%)",
+    swatchLight: "radial-gradient(circle at 30% 25%, #d9d2ec 0%, #ece9f4 62%, #f5f4f7 100%)",
+  },
+  {
+    value: "obsidian",
+    swatchDark: "radial-gradient(circle at 30% 25%, #363a3f 0%, #17191c 60%, #0a0b0d 100%)",
+    swatchLight: "radial-gradient(circle at 30% 25%, #dcdfe2 0%, #eceee9 62%, #f4f5f2 100%)",
+  },
+];
 
 export const ACCENT_PRESETS: { value: AccentPreset; swatch: string }[] = [
   { value: "emerald", swatch: "#07895D" },
@@ -145,6 +173,8 @@ interface AppSettingsContextValue {
   theme: ThemePreference;
   resolvedTheme: "dark" | "light";
   setTheme: (theme: ThemePreference) => void;
+  atmosphere: AtmospherePreference;
+  setAtmosphere: (atmosphere: AtmospherePreference) => void;
   accent: AccentPreset;
   setAccent: (accent: AccentPreset) => void;
   language: LanguagePreference;
@@ -165,6 +195,8 @@ const DEFAULT_CONTEXT: AppSettingsContextValue = {
   theme: "dark",
   resolvedTheme: "dark",
   setTheme: () => {},
+  atmosphere: "midnight",
+  setAtmosphere: () => {},
   accent: "emerald",
   setAccent: () => {},
   language: "en",
@@ -186,6 +218,7 @@ const AppSettingsContext = createContext<AppSettingsContextValue>(DEFAULT_CONTEX
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemePreference>(getInitialTheme);
   const [isDark, setIsDark] = useState<boolean>(() => resolveDark(getInitialTheme()));
+  const [atmosphere, setAtmosphereState] = useState<AtmospherePreference>(getAtmospherePreference);
   const [accent, setAccentState] = useState<AccentPreset>(getInitialAccent);
   const [language, setLanguageState] = useState<LanguagePreference>(getInitialLanguage);
   const [discreetMode, setDiscreetState] = useState<boolean>(getInitialDiscreet);
@@ -220,6 +253,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   }, [accent]);
 
   useEffect(() => {
+    document.documentElement.dataset.atmosphere = atmosphere;
+  }, [atmosphere]);
+
+  useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
 
@@ -227,6 +264,12 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     triggerRootTransitionClass("theme-transitioning", 220);
     setThemeState(next);
     writeStorage(KEYS.theme, next);
+  }, []);
+
+  const setAtmosphere = useCallback((next: AtmospherePreference) => {
+    triggerRootTransitionClass("theme-transitioning", 220);
+    setAtmosphereState(next);
+    setAtmospherePreference(next);
   }, []);
 
   const setAccent = useCallback((next: AccentPreset) => {
@@ -283,6 +326,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       theme,
       resolvedTheme: isDark ? "dark" : "light",
       setTheme,
+      atmosphere,
+      setAtmosphere,
       accent,
       setAccent,
       language,
@@ -302,6 +347,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       theme,
       isDark,
       setTheme,
+      atmosphere,
+      setAtmosphere,
       accent,
       setAccent,
       language,

@@ -247,16 +247,18 @@ export function AccountsPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSelectFilter(opt.value)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
                   active
-                    ? "bg-accent-soft text-accent ring-1 ring-accent/25"
-                    : "bg-surface text-muted hover:bg-surface-hover hover:text-ink"
+                    ? "glass-segment-active border-black/10 dark:border-white/14"
+                    : "glass-segment-track text-muted hover:text-ink"
                 }`}
               >
                 <span>{t(opt.labelKey)}</span>
                 <span
                   className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
-                    active ? "bg-accent/15 text-accent" : "bg-surface-2 text-subtle"
+                    active
+                      ? "bg-black/8 text-ink dark:bg-white/12 dark:text-ink"
+                      : "bg-black/5 text-subtle dark:bg-white/[0.06]"
                   }`}
                 >
                   {filterCounts[opt.value]}
@@ -270,16 +272,14 @@ export function AccountsPage() {
           <div
             role="group"
             aria-label="Accounts view mode"
-            className="inline-flex items-center rounded-full bg-surface p-0.5 ring-1 ring-hairline"
+            className="glass-segment-track inline-flex items-center rounded-full p-0.5"
           >
             <button
               type="button"
               aria-pressed={viewMode === "wallet"}
               onClick={() => handleSelectView("wallet")}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                viewMode === "wallet"
-                  ? "bg-surface-2 text-ink shadow-xs"
-                  : "text-muted hover:text-ink"
+                viewMode === "wallet" ? "glass-segment-active" : "text-muted hover:text-ink"
               }`}
             >
               <WalletCards className="h-3.5 w-3.5" />
@@ -290,9 +290,7 @@ export function AccountsPage() {
               aria-pressed={viewMode === "list"}
               onClick={() => handleSelectView("list")}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                viewMode === "list"
-                  ? "bg-surface-2 text-ink shadow-xs"
-                  : "text-muted hover:text-ink"
+                viewMode === "list" ? "glass-segment-active" : "text-muted hover:text-ink"
               }`}
             >
               <LayoutList className="h-3.5 w-3.5" />
@@ -328,11 +326,11 @@ export function AccountsPage() {
       {/* Main Content: Wallet Mode OR List Mode */}
       {viewMode === "wallet" ? (
         accountsQuery.isLoading ? (
-          <div className="rounded-2xl bg-surface px-4 py-10 text-center text-xs text-muted">
+          <div className="glass-surface rounded-2xl px-4 py-10 text-center text-xs text-muted">
             {t("acc.loading")}
           </div>
         ) : filteredAccounts.length === 0 ? (
-          <div className="rounded-2xl bg-surface px-4 py-10 text-center text-xs text-muted">
+          <div className="glass-surface rounded-2xl px-4 py-10 text-center text-xs text-muted">
             {t("acc.emptyFilter")}
           </div>
         ) : (
@@ -417,13 +415,13 @@ export function AccountsPage() {
         /* List Mode — Compact Stacked Mobile List (< md) */
         <div className="space-y-2.5">
           {accountsQuery.isLoading && (
-            <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
+            <div className="glass-surface rounded-2xl px-4 py-8 text-center text-xs text-muted">
               {t("acc.loading")}
             </div>
           )}
 
           {!accountsQuery.isLoading && filteredAccounts.length === 0 && (
-            <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
+            <div className="glass-surface rounded-2xl px-4 py-8 text-center text-xs text-muted">
               {t("acc.emptyFilter")}
             </div>
           )}
@@ -435,7 +433,7 @@ export function AccountsPage() {
             return (
               <div
                 key={acc.id}
-                className={`rounded-2xl bg-surface p-4 transition-transform duration-150 active:scale-[0.99] ${
+                className={`glass-surface rounded-2xl p-4 transition-transform duration-150 active:scale-[0.99] ${
                   acc.is_active ? "" : "opacity-65"
                 }`}
               >
@@ -525,7 +523,7 @@ export function AccountsPage() {
         </div>
       ) : (
         /* List Mode — Desktop Tonal Table (md+) */
-        <div className="overflow-hidden rounded-3xl bg-surface">
+        <div className="glass-surface overflow-hidden rounded-3xl">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
@@ -667,12 +665,12 @@ export function AccountsPage() {
             <div
               aria-hidden="true"
               onClick={() => setModalOpen(false)}
-              className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+              className={`fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
                 modalPresence.state === "open" ? "opacity-100" : "opacity-0"
               }`}
             />
             <div
-              className={`relative z-10 w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+              className={`glass-modal relative z-10 w-full max-w-md rounded-3xl p-6 transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
                 modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
               }`}
             >

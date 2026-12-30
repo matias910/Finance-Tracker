@@ -125,6 +125,7 @@ describe("Milestone 6 — Navigation, Settings & Profile", () => {
     window.localStorage.clear();
     document.documentElement.classList.add("dark");
     document.documentElement.dataset.accent = "emerald";
+    document.documentElement.dataset.atmosphere = "midnight";
   });
 
   afterEach(() => {
@@ -321,5 +322,43 @@ describe("Milestone 6 — Navigation, Settings & Profile", () => {
 
     expect(await screen.findByText(/net worth floor updated/i)).toBeInTheDocument();
     expect(savedFloorBody).toBe(JSON.stringify({ net_worth_floor_cop: "12500000" }));
+  });
+
+  it("persists atmosphere preference (ft:atmosphere), syncs data-atmosphere, and localizes labels", async () => {
+    mockStandardApis();
+    renderApp("/settings");
+    const user = userEvent.setup();
+
+    const midnightBtn = await screen.findByRole("button", { name: "Midnight" });
+    const twilightBtn = screen.getByRole("button", { name: "Twilight" });
+    const obsidianBtn = screen.getByRole("button", { name: "Obsidian" });
+
+    // Default atmosphere is midnight
+    expect(document.documentElement.dataset.atmosphere).toBe("midnight");
+    expect(midnightBtn).toHaveAttribute("aria-pressed", "true");
+    expect(twilightBtn).toHaveAttribute("aria-pressed", "false");
+    expect(obsidianBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Switch to Twilight
+    await user.click(twilightBtn);
+    expect(window.localStorage.getItem("ft:atmosphere")).toBe("twilight");
+    expect(document.documentElement.dataset.atmosphere).toBe("twilight");
+    expect(twilightBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Switch to Obsidian
+    await user.click(obsidianBtn);
+    expect(window.localStorage.getItem("ft:atmosphere")).toBe("obsidian");
+    expect(document.documentElement.dataset.atmosphere).toBe("obsidian");
+    expect(obsidianBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Switch to Spanish and verify localized Atmosphere labels
+    await user.click(screen.getByRole("button", { name: "Español" }));
+    expect(screen.getByText("Atmósfera")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Medianoche" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crepúsculo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Obsidiana" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });

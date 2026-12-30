@@ -62,15 +62,11 @@ export function TransactionReceiptCard({
     return (
       <section
         aria-label={t("txn.receipt.eyebrow")}
-        className="relative flex min-h-[280px] flex-col items-center justify-center overflow-hidden rounded-3xl bg-surface p-6 text-center"
+        className="glass-surface relative flex min-h-[280px] flex-col items-center justify-center overflow-hidden rounded-3xl p-6 text-center"
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-32 opacity-[0.06] dark:opacity-[0.1]"
-          style={{
-            background:
-              "radial-gradient(ellipse 75% 100% at 50% 0%, var(--accent), transparent 72%)",
-          }}
+          className="glass-sheen pointer-events-none absolute inset-x-0 top-0 h-36"
         />
         <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-2 text-subtle">
           <ReceiptText className="h-5 w-5 stroke-[1.7]" />
@@ -107,15 +103,12 @@ export function TransactionReceiptCard({
     <section
       aria-label={t("txn.receipt.eyebrow")}
       data-testid="transaction-receipt-inspector"
-      className="relative flex flex-col overflow-hidden rounded-3xl bg-surface p-5 sm:p-6"
+      className="glass-surface relative flex flex-col overflow-hidden rounded-3xl p-5 sm:p-6"
     >
-      {/* Whisper-soft top-edge ambient glow */}
+      {/* Subtle neutral-frosted top sheen */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-36 opacity-[0.06] dark:opacity-[0.11]"
-        style={{
-          background: "radial-gradient(ellipse 75% 100% at 50% 0%, var(--accent), transparent 72%)",
-        }}
+        className="glass-sheen pointer-events-none absolute inset-x-0 top-0 h-40"
       />
 
       {/* Eyebrow & optional sheet close button */}

@@ -216,8 +216,8 @@ export function AppShell() {
                   collapsed ? "justify-center px-0" : ""
                 } ${
                   isActive
-                    ? "bg-accent-soft text-accent"
-                    : "text-muted hover:bg-surface-hover hover:text-ink"
+                    ? "bg-black/[0.06] text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:bg-white/[0.09] dark:text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                    : "text-muted hover:bg-black/[0.04] hover:text-ink dark:hover:bg-white/[0.05]"
                 }`
               }
             >
@@ -243,8 +243,8 @@ export function AppShell() {
                   collapsed ? "justify-center px-0" : ""
                 } ${
                   isActive
-                    ? "bg-accent-soft text-accent"
-                    : "text-muted hover:bg-surface-hover hover:text-ink"
+                    ? "bg-black/[0.06] text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] dark:bg-white/[0.09] dark:text-ink dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                    : "text-muted hover:bg-black/[0.04] hover:text-ink dark:hover:bg-white/[0.05]"
                 }`
               }
             >
@@ -259,11 +259,17 @@ export function AppShell() {
 
   return (
     <QuickLogContext.Provider value={quickLogContextValue}>
-      <div className="flex min-h-screen bg-canvas text-ink">
+      <div className="relative flex min-h-screen text-ink">
+        {/* Fixed Atmospheric Backdrop Layer (static radial silk washes + inline SVG film grain) */}
+        <div
+          aria-hidden="true"
+          className="app-atmosphere pointer-events-none fixed inset-0 -z-10"
+        />
+
         {/* Desktop Collapsible Sidebar */}
         <aside
           aria-label="Sidebar navigation"
-          className={`hidden shrink-0 bg-surface transition-[width,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
+          className={`glass-chrome hidden shrink-0 border-r border-black/[0.06] transition-[width,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] dark:border-white/[0.07] lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col ${
             sidebarCollapsed ? "lg:w-[68px]" : "lg:w-[228px]"
           }`}
         >
@@ -294,14 +300,14 @@ export function AppShell() {
             aria-modal="true"
           >
             <div
-              className={`fixed inset-0 bg-black/55 backdrop-blur-[2px] transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+              className={`fixed inset-0 bg-black/55 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
                 drawerPresence.state === "open" ? "opacity-100" : "opacity-0"
               }`}
               onClick={() => setMobileDrawerOpen(false)}
               aria-hidden="true"
             />
             <aside
-              className={`relative z-10 flex h-full w-64 max-w-[80vw] flex-col rounded-r-3xl bg-surface shadow-2xl transition-transform duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+              className={`glass-modal relative z-10 flex h-full w-64 max-w-[80vw] flex-col rounded-r-3xl transition-transform duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
                 drawerPresence.state === "open" ? "translate-x-0" : "-translate-x-full"
               }`}
             >
@@ -329,7 +335,7 @@ export function AppShell() {
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Minimal, Airy Top Bar */}
-          <header className="sticky top-0 z-30 bg-canvas/90 backdrop-blur-md">
+          <header className="glass-chrome sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.07]">
             <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
                 <button
@@ -353,13 +359,13 @@ export function AppShell() {
                     onClick={() => openQuickLog()}
                     disabled={isOffline}
                     title={isOffline ? t("nav.offlineTitle") : `${t("nav.quickLog")} (N)`}
-                    className="mr-1 hidden items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_4px_14px_color-mix(in_srgb,var(--accent)_28%,transparent)] transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none lg:inline-flex"
+                    className="mr-1 hidden items-center gap-2 rounded-full bg-[#111315] px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_2px_10px_rgba(15,23,42,0.18)] transition hover:bg-[#1e2226] active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-subtle disabled:shadow-none dark:bg-[#F3F4F6] dark:text-[#0B0D0F] dark:shadow-[0_2px_12px_rgba(0,0,0,0.28)] dark:hover:bg-white lg:inline-flex"
                   >
                     <Plus className="h-3.5 w-3.5 stroke-[2.25]" />
                     <span>{t("nav.quickLogShort")}</span>
                     <kbd
                       aria-hidden="true"
-                      className="rounded-md bg-white/18 px-1.5 py-0.5 font-sans text-[10px] leading-none font-semibold tracking-wide text-white/90"
+                      className="rounded-md bg-white/16 px-1.5 py-0.5 font-sans text-[10px] leading-none font-semibold tracking-wide text-white/85 dark:bg-black/10 dark:text-[#0B0D0F]/75"
                     >
                       N
                     </kbd>
@@ -391,7 +397,7 @@ export function AppShell() {
                   title={
                     user?.username ? `${t("nav.profile")} (${user.username})` : t("nav.profile")
                   }
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-xs font-semibold text-ink transition hover:bg-surface-2 hover:text-accent active:scale-[0.95]"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.06] bg-black/[0.04] text-xs font-semibold text-ink transition hover:bg-black/[0.08] active:scale-[0.95] dark:border-white/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11]"
                 >
                   {userInitial}
                 </Link>

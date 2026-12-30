@@ -232,7 +232,7 @@ export function ScheduledView({
               return (
                 <div
                   key={occ.id}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-accent/20 bg-surface p-4"
+                  className="glass-surface flex flex-col justify-between gap-3 rounded-2xl p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
@@ -305,13 +305,13 @@ export function ScheduledView({
 
       {/* Loading / Empty */}
       {isLoading && (
-        <div className="rounded-2xl bg-surface px-4 py-10 text-center text-xs text-muted">
+        <div className="glass-surface rounded-2xl px-4 py-10 text-center text-xs text-muted">
           {t("sched.loading")}
         </div>
       )}
 
       {!isLoading && rules.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-3xl bg-surface px-6 py-12 text-center">
+        <div className="glass-surface flex flex-col items-center justify-center gap-2 rounded-3xl px-6 py-12 text-center">
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-2 text-muted">
             <CalendarClock className="h-5 w-5" />
           </span>
@@ -332,7 +332,7 @@ export function ScheduledView({
             </span>
           </div>
 
-          <div className="overflow-hidden rounded-2xl bg-surface divide-y divide-hairline">
+          <div className="glass-surface divide-y divide-hairline overflow-hidden rounded-2xl">
             {activeRules.map((rule) => (
               <ScheduledRuleRow
                 key={rule.id}
@@ -429,7 +429,7 @@ export function ScheduledView({
               aria-hidden="true"
             />
             <div
-              className={`relative z-10 w-full max-w-md rounded-3xl bg-surface p-6 shadow-2xl transition-all duration-200 ${
+              className={`glass-modal relative z-10 w-full max-w-md rounded-3xl p-6 transition-all duration-200 ${
                 deletePresence.state === "open" ? "scale-100 opacity-100" : "scale-95 opacity-0"
               }`}
             >
@@ -673,7 +673,7 @@ function ConfirmOccurrenceModal({
         />
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className={`relative z-10 w-full max-w-md space-y-4 rounded-3xl bg-surface p-6 shadow-2xl transition-all duration-200 ${
+          className={`glass-modal relative z-10 w-full max-w-md space-y-4 rounded-3xl p-6 transition-all duration-200 ${
             presence.state === "open" ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >
@@ -924,7 +924,7 @@ function ScheduledRuleFormModal({
         />
         <form
           onSubmit={(e) => void handleSubmit(e)}
-          className={`relative z-10 max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl bg-surface p-6 shadow-2xl transition-all duration-200 ${
+          className={`glass-modal relative z-10 max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl p-6 transition-all duration-200 ${
             presence.state === "open" ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >

@@ -347,7 +347,7 @@ export function GoalsPage() {
           <div
             role="tablist"
             aria-label="Goals view mode"
-            className="inline-flex rounded-full bg-surface p-0.5 text-xs"
+            className="glass-segment-track inline-flex rounded-full p-0.5 text-xs"
           >
             <button
               type="button"
@@ -355,7 +355,7 @@ export function GoalsPage() {
               aria-selected={viewMode === "spotlight"}
               onClick={() => handleViewModeChange("spotlight")}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                viewMode === "spotlight" ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"
+                viewMode === "spotlight" ? "glass-segment-active" : "text-muted hover:text-ink"
               }`}
             >
               <Target className="h-3.5 w-3.5" />
@@ -367,7 +367,7 @@ export function GoalsPage() {
               aria-selected={viewMode === "list"}
               onClick={() => handleViewModeChange("list")}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                viewMode === "list" ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"
+                viewMode === "list" ? "glass-segment-active" : "text-muted hover:text-ink"
               }`}
             >
               <List className="h-3.5 w-3.5" />
@@ -403,19 +403,26 @@ export function GoalsPage() {
       {/* Spotlight Mode */}
       {viewMode === "spotlight" ? (
         goalsQuery.isLoading ? (
-          <div className="rounded-3xl bg-surface px-6 py-16 text-center text-xs text-muted">
+          <div className="glass-surface rounded-3xl px-6 py-16 text-center text-xs text-muted">
             {t("goal.loading")}
           </div>
         ) : goals.length === 0 || !selectedGoal || !selectedAppearance ? (
-          <div className="rounded-3xl bg-surface px-6 py-16 text-center text-xs text-muted">
+          <div className="glass-surface rounded-3xl px-6 py-16 text-center text-xs text-muted">
             {t("goal.empty")}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr] lg:items-start">
             {/* Left (60%) — Spotlight Stage */}
-            <section aria-label="Goal spotlight" className="rounded-3xl bg-surface p-5 sm:p-7">
+            <section
+              aria-label="Goal spotlight"
+              className="glass-surface relative overflow-hidden rounded-3xl p-5 sm:p-7"
+            >
+              <span
+                aria-hidden="true"
+                className="glass-sheen pointer-events-none absolute inset-x-0 top-0 h-40"
+              />
               {/* Quiet Eyebrow + Goal Identity */}
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3.5">
                   <span
                     className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-colors duration-300 ${selectedAppearance.color.bgClass} ${selectedAppearance.color.textClass}`}
@@ -560,7 +567,7 @@ export function GoalsPage() {
             {/* Right (40%) — Quiet Selector Rail */}
             <aside
               aria-label="Goals selector"
-              className="space-y-4 rounded-3xl bg-surface p-3.5 sm:p-4"
+              className="glass-surface space-y-4 rounded-3xl p-3.5 sm:p-4"
             >
               {activeGoals.length > 0 && (
                 <div>
@@ -600,7 +607,7 @@ export function GoalsPage() {
         /* List Mode — Mobile Stacked Cards */
         <div className="space-y-3">
           {goalsQuery.isLoading && (
-            <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
+            <div className="glass-surface rounded-2xl px-4 py-8 text-center text-xs text-muted">
               {t("goal.loading")}
             </div>
           )}
@@ -612,7 +619,7 @@ export function GoalsPage() {
             return (
               <div
                 key={goal.id}
-                className={`rounded-2xl bg-surface p-4 transition-transform duration-150 active:scale-[0.99] ${
+                className={`glass-surface rounded-2xl p-4 transition-transform duration-150 active:scale-[0.99] ${
                   completed ? "opacity-75" : ""
                 }`}
               >
@@ -726,7 +733,7 @@ export function GoalsPage() {
         </div>
       ) : (
         /* List Mode — Desktop Table */
-        <div className="overflow-hidden rounded-3xl bg-surface">
+        <div className="glass-surface overflow-hidden rounded-3xl">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
@@ -886,12 +893,12 @@ export function GoalsPage() {
             <div
               aria-hidden="true"
               onClick={() => setModalOpen(false)}
-              className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+              className={`fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
                 modalPresence.state === "open" ? "opacity-100" : "opacity-0"
               }`}
             />
             <div
-              className={`relative z-10 flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-hairline-strong bg-surface shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+              className={`glass-modal relative z-10 flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
                 modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
               }`}
             >

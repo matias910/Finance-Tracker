@@ -515,7 +515,7 @@ export function TransactionsPage() {
           <div
             role="tablist"
             aria-label="Transactions view"
-            className="inline-flex items-center rounded-full bg-surface p-1"
+            className="glass-segment-track inline-flex items-center rounded-full p-1"
           >
             <button
               type="button"
@@ -523,9 +523,7 @@ export function TransactionsPage() {
               aria-selected={activeTab === "ledger"}
               onClick={() => handleTabChange("ledger")}
               className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                activeTab === "ledger"
-                  ? "bg-surface-2 text-ink shadow-xs"
-                  : "text-muted hover:text-ink"
+                activeTab === "ledger" ? "glass-segment-active" : "text-muted hover:text-ink"
               }`}
             >
               {t("txn.tab.ledger")}
@@ -536,9 +534,7 @@ export function TransactionsPage() {
               aria-selected={activeTab === "scheduled"}
               onClick={() => handleTabChange("scheduled")}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                activeTab === "scheduled"
-                  ? "bg-surface-2 text-ink shadow-xs"
-                  : "text-muted hover:text-ink"
+                activeTab === "scheduled" ? "glass-segment-active" : "text-muted hover:text-ink"
               }`}
             >
               <span>{t("txn.tab.scheduled")}</span>
@@ -565,16 +561,14 @@ export function TransactionsPage() {
             <div
               role="group"
               aria-label="Ledger layout mode"
-              className="inline-flex items-center rounded-full bg-surface p-1"
+              className="glass-segment-track inline-flex items-center rounded-full p-1"
             >
               <button
                 type="button"
                 aria-pressed={viewMode === "statement"}
                 onClick={() => handleViewModeChange("statement")}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                  viewMode === "statement"
-                    ? "bg-surface-2 text-ink shadow-xs"
-                    : "text-muted hover:text-ink"
+                  viewMode === "statement" ? "glass-segment-active" : "text-muted hover:text-ink"
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -585,9 +579,7 @@ export function TransactionsPage() {
                 aria-pressed={viewMode === "table"}
                 onClick={() => handleViewModeChange("table")}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                  viewMode === "table"
-                    ? "bg-surface-2 text-ink shadow-xs"
-                    : "text-muted hover:text-ink"
+                  viewMode === "table" ? "glass-segment-active" : "text-muted hover:text-ink"
                 }`}
               >
                 <Table2 className="h-3.5 w-3.5" />
@@ -600,7 +592,7 @@ export function TransactionsPage() {
               disabled={isOffline}
               title={isOffline ? "Available when online" : "Create linked FX conversion"}
               onClick={() => setFxModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+              className="glass-segment-track inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-white/[0.08] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ArrowLeftRight className="h-3.5 w-3.5 text-info" />
               {t("txn.fxTransfer")}
@@ -661,7 +653,7 @@ export function TransactionsPage() {
                     setSearch(e.target.value);
                     setOffset(0);
                   }}
-                  className="w-full rounded-full border border-hairline-strong bg-surface py-2.5 pr-9 pl-9 text-xs text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
+                  className="glass-segment-track w-full rounded-full py-2.5 pr-9 pl-9 text-xs text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
                 />
                 {search && (
                   <button
@@ -682,10 +674,10 @@ export function TransactionsPage() {
                 type="button"
                 onClick={() => setFiltersOpen((prev) => !prev)}
                 aria-expanded={filtersOpen}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition active:scale-[0.97] ${
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-medium transition active:scale-[0.97] ${
                   filtersOpen || activeFilterCount > 0
-                    ? "bg-accent-soft text-accent"
-                    : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
+                    ? "glass-segment-active border-black/10 dark:border-white/14"
+                    : "glass-segment-track text-muted hover:text-ink"
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -708,10 +700,10 @@ export function TransactionsPage() {
                 type="button"
                 aria-pressed={isAllChipActive}
                 onClick={resetFilters}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
                   isAllChipActive
-                    ? "bg-accent-soft text-accent"
-                    : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
+                    ? "glass-segment-active border-black/10 dark:border-white/14"
+                    : "glass-segment-track text-muted hover:text-ink"
                 }`}
               >
                 {t("txn.chip.all")}
@@ -731,10 +723,10 @@ export function TransactionsPage() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleQuickTypeToggle(type)}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+                    className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
                       active
-                        ? "bg-accent-soft text-accent"
-                        : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
+                        ? "glass-segment-active border-black/10 dark:border-white/14"
+                        : "glass-segment-track text-muted hover:text-ink"
                     }`}
                   >
                     {t(key)}
@@ -746,10 +738,10 @@ export function TransactionsPage() {
                 type="button"
                 aria-pressed={currency === "USD"}
                 onClick={handleQuickUsdToggle}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-[0.97] ${
                   currency === "USD"
-                    ? "bg-info-soft text-info"
-                    : "bg-surface text-muted hover:bg-surface-2 hover:text-ink"
+                    ? "border-info/30 bg-info-soft text-info"
+                    : "glass-segment-track text-muted hover:text-ink"
                 }`}
               >
                 {t("txn.chip.usd")}
@@ -772,7 +764,7 @@ export function TransactionsPage() {
 
             {/* Collapsible Filter Drawer */}
             <Collapsible open={filtersOpen}>
-              <div className="grid grid-cols-1 gap-2.5 rounded-3xl bg-surface p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              <div className="glass-surface grid grid-cols-1 gap-2.5 rounded-3xl p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
                 <select
                   aria-label="Filter by type"
                   value={txnType}
@@ -898,13 +890,13 @@ export function TransactionsPage() {
               {/* Left (60% on lg+, full width on <lg) — Grouped Statement Feed */}
               <div className="space-y-4">
                 {txnsQuery.isLoading && (
-                  <div className="rounded-3xl bg-surface px-5 py-12 text-center text-xs text-muted">
+                  <div className="glass-surface rounded-3xl px-5 py-12 text-center text-xs text-muted">
                     {t("txn.loading")}
                   </div>
                 )}
 
                 {!txnsQuery.isLoading && results.length === 0 && (
-                  <div className="rounded-3xl bg-surface px-5 py-12 text-center text-xs text-subtle">
+                  <div className="glass-surface rounded-3xl px-5 py-12 text-center text-xs text-subtle">
                     {t("txn.empty")}
                   </div>
                 )}
@@ -930,7 +922,7 @@ export function TransactionsPage() {
                         <section
                           key={group.date}
                           data-testid={`statement-group-${group.date}`}
-                          className="overflow-hidden rounded-3xl bg-surface"
+                          className="glass-surface overflow-hidden rounded-3xl"
                         >
                           {/* Elevated Tonal Day Header Strip + Right-Aligned Tinted Daily Net Pills */}
                           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-2/45 px-4 py-2.5 sm:px-5">
@@ -1088,7 +1080,7 @@ export function TransactionsPage() {
 
                     {/* Statement Pagination */}
                     {totalCount > 0 && (
-                      <div className="flex items-center justify-between rounded-3xl bg-surface px-4 py-3 text-xs text-muted sm:px-5">
+                      <div className="glass-surface flex items-center justify-between rounded-3xl px-4 py-3 text-xs text-muted sm:px-5">
                         <span className="tabular-nums">
                           {pageStart}–{pageEnd} of {totalCount}
                         </span>
@@ -1132,7 +1124,7 @@ export function TransactionsPage() {
               </div>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-3xl bg-surface">
+            <div className="glass-surface overflow-hidden rounded-3xl">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-xs">
                   <thead>
@@ -1315,7 +1307,7 @@ export function TransactionsPage() {
                 <div
                   aria-hidden="true"
                   onClick={() => setMobileReceiptOpen(false)}
-                  className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+                  className={`fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
                     mobileReceiptPresence.state === "open" ? "opacity-100" : "opacity-0"
                   }`}
                 />
@@ -1402,12 +1394,12 @@ export function TransactionsPage() {
                 <div
                   aria-hidden="true"
                   onClick={() => setDeleteTarget(null)}
-                  className={`fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+                  className={`fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
                     deletePresence.state === "open" ? "opacity-100" : "opacity-0"
                   }`}
                 />
                 <div
-                  className={`relative z-10 w-full max-w-sm rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+                  className={`glass-modal relative z-10 w-full max-w-sm rounded-3xl p-6 transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
                     deletePresence.state === "open"
                       ? "scale-100 opacity-100"
                       : "scale-[0.96] opacity-0"

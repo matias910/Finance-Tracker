@@ -156,7 +156,7 @@ export function ProfilePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       {/* Account Summary */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("profile.account")}
         </p>
@@ -172,7 +172,7 @@ export function ProfilePage() {
       </section>
 
       {/* Change Password */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("profile.security")}
         </p>
@@ -261,7 +261,7 @@ export function ProfilePage() {
       </section>
 
       {/* Export Data */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("profile.exportData")}
         </p>
@@ -314,7 +314,7 @@ export function ProfilePage() {
       </section>
 
       {/* Import Data (2-step Dry-Run -> Confirm) */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("profile.importData")}
         </p>
@@ -456,7 +456,7 @@ export function ProfilePage() {
       </section>
 
       {/* Sign Out */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">

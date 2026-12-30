@@ -398,13 +398,13 @@ function QuickLogDrawerContent({
         type="button"
         aria-label="Dismiss quick log"
         onClick={onClose}
-        className={`fixed inset-0 cursor-default bg-black/75 backdrop-blur-xs transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
+        className={`fixed inset-0 cursor-default bg-black/60 backdrop-blur-sm transition-opacity duration-[var(--dur-med)] ease-[var(--ease-standard)] ${
           isVisible ? "opacity-100" : "opacity-0"
         }`}
       />
 
       <div
-        className={`relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-hairline-strong bg-surface shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] sm:max-w-lg sm:rounded-3xl ${
+        className={`glass-modal relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] sm:max-w-lg sm:rounded-3xl ${
           isVisible
             ? "translate-y-0 opacity-100 sm:scale-100"
             : "translate-y-full opacity-95 sm:translate-y-0 sm:scale-[0.96] sm:opacity-0"

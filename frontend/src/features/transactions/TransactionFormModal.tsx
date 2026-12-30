@@ -153,7 +153,7 @@ function TransactionFormModalContent({
         }`}
       />
       <div
-        className={`relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-hairline-strong bg-surface p-5 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] sm:p-6 ${
+        className={`glass-modal relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl p-5 transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] sm:p-6 ${
           isVisible ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
         }`}
       >

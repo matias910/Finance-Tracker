@@ -152,7 +152,7 @@ export function CategoryCapsModal({ open, onClose, isOffline = false }: Category
           }`}
         />
         <div
-          className={`relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-hairline-strong bg-surface shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+          className={`glass-modal relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
             isVisible ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
           }`}
         >

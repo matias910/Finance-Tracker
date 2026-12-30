@@ -1,6 +1,6 @@
 # Finance Tracker — Product & Engineering Specification
 
-**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.3 (Quiet-Luxury Transactions Statement Feed, Multi-Currency Daily Net Balances & Private-Banking Receipt Inspector)**.
+**Status:** V1 complete and deployed (M0–M5 + post-V1 UX polish). Active development: **V2 — Milestone 7.4 (Apple-Inspired Smoked-Glass Atmosphere & Visual Materiality Overhaul)**.
 **Product owner:** Matías
 **Primary source of truth:** The latest reviewed Google Sheets workbook (`Dashboard`, `Transactions`, `Accounts`, `Goals`), frozen as the migration baseline via CSV exports.
 
@@ -200,6 +200,11 @@ Reproduce the approved 3×3 Dashboard layout without adding extra widgets:
   - **Zero migrations & zero new dependencies ($0/mo):** Strictly additive API enrichment and frontend UX polish with 100% backend `Decimal` math.
   - **Backend `daily_summaries` (`GET /api/transactions/`):** Additive `daily_summaries` map keyed by `YYYY-MM-DD` for all distinct dates on the current page, computed across the full filtered queryset (so dates spanning pagination pages remain exact). Aggregates `Income` (`+amount`) and `Expense` (`-amount`) in native `COP` and `USD` (`cop_net`, `usd_net`), strictly excluding `Transfer`, `Lend`, and `Return`.
   - **UI:** Default `Statement` view (with persisted `Statement | Table` toggle) featuring a 60/40 desktop split (`lg+`) with date-grouped feed, right-aligned multi-currency daily net balances, flipped human-first row hierarchy, keyboard arrow navigation, and a sticky Private-Banking Receipt Inspector (`TransactionReceiptCard`) that becomes a bottom-sheet `ModalPortal` on `<lg` viewports.
+- **M7.4 — Apple-Inspired Smoked-Glass Atmosphere & Visual Materiality Overhaul:**
+  - **100% frontend CSS/UI polish ($0/mo):** Zero backend changes, zero DB migrations, zero new npm dependencies, and zero changes to accounting calculations, layouts, Discreet Mode, offline banner, keyboard shortcuts, or EN/ES i18n parity.
+  - **Swappable Atmosphere Preference:** Persisted in `localStorage` (`ft:atmosphere`) and synced synchronously on `<html data-atmosphere="...">` at boot to prevent FOUC (`midnight` default with dark pine-teal silk washes, `twilight` with midnight-indigo and muted warm-plum washes, and `obsidian` pure matte carbon with neutral overhead sheen; plus refined frosted-pearl Light Mode counterparts), selectable live from `Settings`.
+  - **Smoked-Glass Materiality & Accessibility:** Static multi-stop CSS radial gradient backdrop with an ultra-subtle procedural inline SVG film-grain overlay (zero animated full-screen blurs, zero external wallpaper assets), translucent smoked-glass surfaces (`.glass-surface`, `.glass-chrome`, `.glass-modal`) with specular top catchlights, neutral-frosted top sheen replacing localized green card glows, and graceful solid-surface fallback under `@media (prefers-reduced-transparency: reduce)`. Preserves bespoke physical card finishes (`AccountWalletCard`) and the calibrated Watch-Bezel SVG dial (`GoalSpotlightDial`).
+  - **Apple Chrome Restraint:** De-greens the global chrome—warm-ivory/alabaster desktop `+ Quick Log N` pill (deep obsidian in Light Mode), frosted neutral active sidebar pills, and smoked-glass segmented tracks/filter chips—reserving emerald for the brand mark, positive money, goal progress indicators, and intentional page-level CTAs.
 
 ## 10. Open decisions — resolve during `/grill-me`
 

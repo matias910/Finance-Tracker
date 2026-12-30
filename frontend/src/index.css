@@ -38,6 +38,29 @@
   --chart-tooltip-bg: #ffffff;
   --track: rgba(15, 23, 20, 0.08);
 
+  /* Smoked-Glass Materiality Tokens — Light (Frosted Alabaster) */
+  --glass-surface: rgba(255, 255, 255, 0.72);
+  --glass-chrome: rgba(248, 249, 247, 0.76);
+  --glass-modal: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(15, 23, 42, 0.07);
+  --glass-border-strong: rgba(15, 23, 42, 0.11);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 10px 28px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --glass-modal-shadow: 0 24px 56px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, transparent 42%);
+  --glass-segment-bg: rgba(15, 23, 42, 0.045);
+  --glass-segment-border: rgba(15, 23, 42, 0.07);
+  --glass-segment-active-bg: rgba(255, 255, 255, 0.92);
+  --glass-segment-active-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --grain-opacity: 0.018;
+
+  /* Default Atmosphere (Midnight — Light Frosted Pearl counterpart) */
+  --atmosphere-bg:
+    radial-gradient(ellipse 85% 65% at 12% 0%, rgba(182, 224, 211, 0.34) 0%, transparent 58%),
+    radial-gradient(ellipse 75% 60% at 92% 95%, rgba(196, 219, 218, 0.28) 0%, transparent 58%),
+    radial-gradient(ellipse 65% 45% at 50% 0%, rgba(255, 255, 255, 0.65) 0%, transparent 55%);
+
   /* Material 3 Motion Tokens */
   --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
@@ -84,7 +107,80 @@
   --chart-axis: #7f8884;
   --chart-tooltip-bg: #1c2023;
   --track: rgba(255, 255, 255, 0.08);
+
+  /* Smoked-Glass Materiality Tokens — Dark */
+  --glass-surface: rgba(20, 23, 26, 0.62);
+  --glass-chrome: rgba(12, 15, 17, 0.58);
+  --glass-modal: rgba(18, 21, 24, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.075);
+  --glass-border-strong: rgba(255, 255, 255, 0.11);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  --glass-modal-shadow: 0 24px 64px rgba(0, 0, 0, 0.52);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, transparent 42%);
+  --glass-segment-bg: rgba(255, 255, 255, 0.04);
+  --glass-segment-border: rgba(255, 255, 255, 0.07);
+  --glass-segment-active-bg: rgba(255, 255, 255, 0.11);
+  --glass-segment-active-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 4px rgba(0, 0, 0, 0.22);
+  --grain-opacity: 0.022;
+
+  /* Default Atmosphere (Midnight — Dark Pine-Teal Silk Washes on Deep Obsidian) */
+  --atmosphere-bg:
+    radial-gradient(
+      ellipse 85% 65% at 14% 0%,
+      rgba(15, 86, 72, 0.28) 0%,
+      rgba(11, 52, 47, 0.11) 42%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 78% 64% at 90% 96%,
+      rgba(13, 66, 64, 0.22) 0%,
+      rgba(10, 38, 40, 0.08) 44%,
+      transparent 70%
+    ),
+    radial-gradient(ellipse 65% 42% at 54% -6%, rgba(255, 255, 255, 0.032) 0%, transparent 60%);
   color-scheme: dark;
+}
+
+/* Swappable Atmospheric Backdrops (Light + Dark) */
+:root[data-atmosphere="twilight"] {
+  --atmosphere-bg:
+    radial-gradient(ellipse 85% 65% at 14% 0%, rgba(196, 198, 238, 0.34) 0%, transparent 58%),
+    radial-gradient(ellipse 75% 62% at 90% 92%, rgba(226, 198, 218, 0.3) 0%, transparent 58%),
+    radial-gradient(ellipse 60% 42% at 50% 0%, rgba(255, 255, 255, 0.65) 0%, transparent 55%);
+}
+:root.dark[data-atmosphere="twilight"] {
+  --atmosphere-bg:
+    radial-gradient(
+      ellipse 85% 66% at 14% 0%,
+      rgba(56, 66, 132, 0.28) 0%,
+      rgba(36, 40, 82, 0.11) 42%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 78% 64% at 88% 94%,
+      rgba(104, 54, 92, 0.22) 0%,
+      rgba(58, 30, 56, 0.08) 44%,
+      transparent 70%
+    ),
+    radial-gradient(ellipse 65% 42% at 54% -6%, rgba(255, 255, 255, 0.032) 0%, transparent 60%);
+}
+
+:root[data-atmosphere="obsidian"] {
+  --atmosphere-bg:
+    radial-gradient(ellipse 80% 55% at 50% -8%, rgba(255, 255, 255, 0.72) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 55% at 88% 95%, rgba(206, 210, 212, 0.24) 0%, transparent 60%);
+}
+:root.dark[data-atmosphere="obsidian"] {
+  --atmosphere-bg:
+    radial-gradient(
+      ellipse 82% 52% at 50% -10%,
+      rgba(255, 255, 255, 0.052) 0%,
+      rgba(255, 255, 255, 0.018) 42%,
+      transparent 70%
+    ),
+    radial-gradient(ellipse 68% 54% at 86% 96%, rgba(168, 174, 182, 0.035) 0%, transparent 64%);
 }
 
 /* Optional Harmonious Muted Accent Presets (full triplet: accent, hover, soft) */
@@ -186,6 +282,93 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Fixed Atmospheric Backdrop + Procedural Inline SVG Film-Grain */
+.app-atmosphere {
+  background-color: var(--canvas);
+  background-image: var(--atmosphere-bg);
+}
+
+.app-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 140px 140px;
+}
+
+/* Smoked-Glass Surface System */
+.glass-surface {
+  background-color: var(--glass-surface);
+  backdrop-filter: blur(24px) saturate(135%);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+}
+
+.glass-chrome {
+  background-color: var(--glass-chrome);
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+}
+
+.glass-modal {
+  background-color: var(--glass-modal);
+  backdrop-filter: blur(28px) saturate(145%);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-specular), var(--glass-modal-shadow);
+}
+
+.glass-sheen {
+  background: var(--glass-sheen);
+}
+
+.glass-segment-track {
+  background-color: var(--glass-segment-bg);
+  border: 1px solid var(--glass-segment-border);
+  backdrop-filter: blur(16px) saturate(125%);
+  -webkit-backdrop-filter: blur(16px) saturate(125%);
+}
+
+.glass-segment-active {
+  background-color: var(--glass-segment-active-bg);
+  color: var(--ink);
+  box-shadow: var(--glass-segment-active-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface,
+  .glass-chrome,
+  .glass-modal,
+  .glass-segment-track {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .glass-surface {
+    background-color: var(--surface);
+  }
+
+  .glass-chrome {
+    background-color: var(--surface);
+  }
+
+  .glass-modal {
+    background-color: var(--surface);
+  }
+
+  .glass-segment-track {
+    background-color: var(--surface);
+  }
+
+  .glass-segment-active {
+    background-color: var(--surface-2);
+  }
 }
 
 /* Material 3 Motion Keyframes */

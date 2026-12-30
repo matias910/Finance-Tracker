@@ -175,8 +175,8 @@ describe("V2 M7.3 Transactions Statement Feed & Receipt Inspector", () => {
 
     const dec28Card = await screen.findByTestId("statement-group-2026-12-28");
     const dec27Card = screen.getByTestId("statement-group-2026-12-27");
-    expect(dec28Card).toHaveClass("rounded-3xl", "bg-surface");
-    expect(dec27Card).toHaveClass("rounded-3xl", "bg-surface");
+    expect(dec28Card).toHaveClass("rounded-3xl", "glass-surface");
+    expect(dec27Card).toHaveClass("rounded-3xl", "glass-surface");
     expect(within(dec28Card).getByText("DEC 28")).toBeInTheDocument();
     expect(within(dec28Card).getByText(/MONDAY/)).toBeInTheDocument();
     expect(within(dec27Card).getByText("DEC 27")).toBeInTheDocument();

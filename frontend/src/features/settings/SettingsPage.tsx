@@ -15,9 +15,11 @@ import { Collapsible } from "../../components/motion";
 import { api } from "../../lib/api";
 import {
   ACCENT_PRESETS,
+  ATMOSPHERE_PRESETS,
   useAppSettings,
   useFormatters,
   type AccentPreset,
+  type AtmospherePreference,
   type LanguagePreference,
   type ThemePreference,
 } from "../../lib/appSettings";
@@ -31,6 +33,12 @@ import {
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { SheetsTestPingResponse } from "../../lib/types";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
+
+const ATMOSPHERE_LABEL_KEY: Record<AtmospherePreference, TranslationKey> = {
+  midnight: "settings.atmosphere.midnight",
+  twilight: "settings.atmosphere.twilight",
+  obsidian: "settings.atmosphere.obsidian",
+};
 
 const ACCENT_LABEL_KEY: Record<AccentPreset, TranslationKey> = {
   emerald: "settings.accent.emerald",
@@ -48,7 +56,10 @@ export function SettingsPage() {
   const fmt = useFormatters();
   const {
     theme,
+    resolvedTheme,
     setTheme,
+    atmosphere,
+    setAtmosphere,
     accent,
     setAccent,
     language,
@@ -206,7 +217,7 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       {/* Appearance, Accent, Language & Privacy */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("settings.appearance")}
         </p>
@@ -218,21 +229,58 @@ export function SettingsPage() {
               <p className="text-sm font-medium text-ink">{t("settings.theme")}</p>
               <p className="text-xs text-muted">{t("settings.themeDesc")}</p>
             </div>
-            <div className="inline-flex shrink-0 self-start rounded-full bg-surface-2 p-1 sm:self-auto">
+            <div className="glass-segment-track inline-flex shrink-0 self-start rounded-full p-1 sm:self-auto">
               {themeOptions.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
                   onClick={() => setTheme(opt.value)}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] active:scale-[0.96] ${
-                    theme === opt.value
-                      ? "bg-accent text-white shadow-xs"
-                      : "text-muted hover:text-ink"
+                    theme === opt.value ? "glass-segment-active" : "text-muted hover:text-ink"
                   }`}
                 >
                   {opt.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Atmosphere */}
+          <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">{t("settings.atmosphere")}</p>
+              <p className="text-xs text-muted">{t("settings.atmosphereDesc")}</p>
+            </div>
+            <div
+              role="group"
+              aria-label={t("settings.atmosphere")}
+              className="glass-segment-track inline-flex shrink-0 flex-wrap items-center gap-1 self-start rounded-full p-1 sm:self-auto"
+            >
+              {ATMOSPHERE_PRESETS.map((preset) => {
+                const selected = atmosphere === preset.value;
+                const label = t(ATMOSPHERE_LABEL_KEY[preset.value]);
+                return (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setAtmosphere(preset.value)}
+                    className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-[var(--dur-fast)] ease-[var(--ease-emphasized)] active:scale-[0.96] ${
+                      selected ? "glass-segment-active" : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/15 dark:ring-white/20"
+                      style={{
+                        background:
+                          resolvedTheme === "dark" ? preset.swatchDark : preset.swatchLight,
+                      }}
+                    />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -323,7 +371,7 @@ export function SettingsPage() {
       </section>
 
       {/* Number & Date Formatting */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("settings.formatting")}
         </p>
@@ -379,7 +427,7 @@ export function SettingsPage() {
       </section>
 
       {/* Financial Preferences (Net Worth Floor + USD/COP FX) */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("settings.financial")}
         </p>
@@ -495,7 +543,7 @@ export function SettingsPage() {
       </section>
 
       {/* System Integrity & Google Sheets Mirror */}
-      <section className="rounded-3xl bg-surface p-5 sm:p-6">
+      <section className="glass-surface rounded-3xl p-5 sm:p-6">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
           {t("settings.systemStatus")}
         </p>
