@@ -5,6 +5,8 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from finance.models import (
+    GOAL_COLOR_SLUGS,
+    GOAL_ICON_SLUGS,
     Account,
     AccountType,
     Currency,
@@ -258,6 +260,8 @@ class GoalMetricsSerializer(serializers.Serializer):
     req_monthly = serializers.DecimalField(max_digits=18, decimal_places=2, coerce_to_string=True)
     target_cop = serializers.DecimalField(max_digits=24, decimal_places=2, coerce_to_string=True)
     remaining_cop = serializers.DecimalField(max_digits=24, decimal_places=2, coerce_to_string=True)
+    icon = serializers.CharField(allow_blank=True, default="")
+    color = serializers.CharField(allow_blank=True, default="")
 
 
 class GoalWriteSerializer(serializers.ModelSerializer):
@@ -268,11 +272,25 @@ class GoalWriteSerializer(serializers.ModelSerializer):
         coerce_to_string=True,
     )
     currency = serializers.ChoiceField(choices=Currency.choices)
+    icon = serializers.CharField(max_length=40, required=False, allow_blank=True, default="")
+    color = serializers.CharField(max_length=24, required=False, allow_blank=True, default="")
 
     class Meta:
         model = Goal
-        fields = ["id", "name", "target_amount", "currency", "deadline"]
+        fields = ["id", "name", "target_amount", "currency", "deadline", "icon", "color"]
         read_only_fields = ["id"]
+
+    def validate_icon(self, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized and normalized not in GOAL_ICON_SLUGS:
+            raise serializers.ValidationError(f"Unsupported goal icon '{value}'.")
+        return normalized
+
+    def validate_color(self, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized and normalized not in GOAL_COLOR_SLUGS:
+            raise serializers.ValidationError(f"Unsupported goal color '{value}'.")
+        return normalized
 
 
 class IntegrityCheckSerializer(serializers.Serializer):

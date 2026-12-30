@@ -26,6 +26,8 @@ class GoalMetrics:
     req_monthly: Decimal
     target_cop: Decimal
     remaining_cop: Decimal
+    icon: str = ""
+    color: str = ""
 
 
 def _convert_to_goal_currency(
@@ -144,6 +146,8 @@ def compute_goal_metrics(
                 req_monthly=req_monthly,
                 target_cop=target_cop,
                 remaining_cop=remaining_cop,
+                icon=goal.icon,
+                color=goal.color,
             )
         )
 

@@ -47,7 +47,7 @@ describe("Core Management Views", () => {
     );
 
     wrap(<GoalsPage />);
-    expect(await screen.findByText("Laptop")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Laptop" })).toBeInTheDocument();
     expect(screen.getByText("US$1,000.00")).toBeInTheDocument();
     expect(screen.getByText("US$85.71")).toBeInTheDocument();
   });

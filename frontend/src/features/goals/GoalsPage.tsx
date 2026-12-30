@@ -1,17 +1,113 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  CheckCircle2,
+  List,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Target,
+  Trash2,
+  X,
+} from "lucide-react";
 
 import { ModalPortal, useAnimatedPresence } from "../../components/motion";
 import { api, ApiError } from "../../lib/api";
 import { useFormatters } from "../../lib/appSettings";
-import { getGoalIconBadge } from "../../lib/categoryIcons";
+import {
+  GOAL_COLOR_MAP,
+  GOAL_COLORS,
+  GOAL_ICON_MAP,
+  GOAL_ICONS,
+  isValidGoalColor,
+  isValidGoalIcon,
+  resolveGoalAppearance,
+  suggestGoalAppearance,
+  type GoalColorSlug,
+  type GoalIconSlug,
+} from "../../lib/goalCustomization";
 import { useT } from "../../lib/i18n";
-import { clampPctForCss, isZeroMoney } from "../../lib/money";
+import { clampPctForCss, isZeroMoney, toChartCoordinate } from "../../lib/money";
 import { invalidateFinanceData, queryKeys } from "../../lib/queryKeys";
 import type { Currency, GoalMetrics, GoalWritePayload } from "../../lib/types";
 import { useIsMobile } from "../../lib/useIsMobile";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
+import { useQuickLog } from "../transactions/quickLogContext";
+import { GoalSpotlightDial } from "./GoalSpotlightDial";
+
+type GoalsViewMode = "spotlight" | "list";
+
+const GOALS_VIEW_STORAGE_KEY = "ft:goalsView";
+
+function readInitialViewMode(): GoalsViewMode {
+  if (typeof window === "undefined") return "spotlight";
+  try {
+    const stored = window.localStorage.getItem(GOALS_VIEW_STORAGE_KEY);
+    return stored === "list" ? "list" : "spotlight";
+  } catch {
+    return "spotlight";
+  }
+}
+
+function writeViewMode(mode: GoalsViewMode): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GOALS_VIEW_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+function pickDefaultSpotlightGoal(goals: GoalMetrics[]): GoalMetrics | null {
+  if (goals.length === 0) return null;
+  const active = goals.filter((g) => !isZeroMoney(g.remaining));
+  if (active.length === 0) {
+    return goals[0] ?? null;
+  }
+  let best = active[0];
+  let bestPct = toChartCoordinate(best.progress_pct);
+  for (let i = 1; i < active.length; i += 1) {
+    const pct = toChartCoordinate(active[i].progress_pct);
+    if (pct > bestPct) {
+      best = active[i];
+      bestPct = pct;
+    }
+  }
+  return best;
+}
+
+function MicroProgressRing({
+  progressPct,
+  strokeClass,
+}: {
+  progressPct: string;
+  strokeClass: string;
+}) {
+  const r = 8;
+  const c = 2 * Math.PI * r;
+  const pct = Math.min(100, Math.max(0, toChartCoordinate(progressPct)));
+  const offset = c * (1 - pct / 100);
+  return (
+    <svg width={20} height={20} viewBox="0 0 20 20" className="shrink-0" aria-hidden="true">
+      <circle cx={10} cy={10} r={r} fill="none" stroke="var(--track)" strokeWidth={2.25} />
+      {pct > 0 && (
+        <circle
+          cx={10}
+          cy={10}
+          r={r}
+          fill="none"
+          strokeWidth={2.25}
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+          transform="rotate(-90 10 10)"
+          className={`${strokeClass} transition-[stroke-dashoffset] duration-300 ease-[var(--ease-emphasized)]`}
+        />
+      )}
+    </svg>
+  );
+}
 
 export function GoalsPage() {
   const queryClient = useQueryClient();
@@ -20,6 +116,10 @@ export function GoalsPage() {
   const isMobile = useIsMobile();
   const fmt = useFormatters();
   const t = useT();
+  const { openQuickLog } = useQuickLog();
+
+  const [viewMode, setViewMode] = useState<GoalsViewMode>(() => readInitialViewMode());
+  const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const modalPresence = useAnimatedPresence(modalOpen, 220);
@@ -30,6 +130,8 @@ export function GoalsPage() {
   const [targetAmount, setTargetAmount] = useState("");
   const [currency, setCurrency] = useState<Currency>("COP");
   const [deadline, setDeadline] = useState("");
+  const [manualIcon, setManualIcon] = useState<GoalIconSlug | null>(null);
+  const [manualColor, setManualColor] = useState<GoalColorSlug | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const goalsQuery = useQuery({
@@ -39,7 +141,10 @@ export function GoalsPage() {
 
   const createMutation = useMutation({
     mutationFn: (payload: GoalWritePayload) => api.createGoal(payload),
-    onSuccess: () => invalidateFinanceData(queryClient),
+    onSuccess: (created) => {
+      setSelectedGoalId(created.id);
+      return invalidateFinanceData(queryClient);
+    },
   });
 
   const updateMutation = useMutation({
@@ -50,8 +155,11 @@ export function GoalsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => api.deleteGoal(id),
-    onSuccess: () => {
+    onSuccess: (_data, deletedId) => {
       setActionError(null);
+      if (selectedGoalId === deletedId) {
+        setSelectedGoalId(null);
+      }
       return invalidateFinanceData(queryClient);
     },
     onError: (err) => {
@@ -63,12 +171,19 @@ export function GoalsPage() {
     },
   });
 
+  const handleViewModeChange = (mode: GoalsViewMode) => {
+    setViewMode(mode);
+    writeViewMode(mode);
+  };
+
   const openCreate = () => {
     setEditing(null);
     setName("");
     setTargetAmount("");
     setCurrency("COP");
     setDeadline("");
+    setManualIcon(null);
+    setManualColor(null);
     setFormError(null);
     setModalOpen(true);
   };
@@ -79,8 +194,15 @@ export function GoalsPage() {
     setTargetAmount(goal.target_amount);
     setCurrency(goal.currency);
     setDeadline(goal.deadline);
+    setManualIcon(isValidGoalIcon(goal.icon) ? goal.icon : null);
+    setManualColor(isValidGoalColor(goal.color) ? goal.color : null);
     setFormError(null);
     setModalOpen(true);
+  };
+
+  const handleAddFunds = (goal: GoalMetrics) => {
+    if (isOffline) return;
+    openQuickLog({ initialGoalId: goal.id, initialType: "Transfer" });
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -91,6 +213,8 @@ export function GoalsPage() {
       target_amount: targetAmount.trim(),
       currency,
       deadline,
+      icon: manualIcon ?? "",
+      color: manualColor ?? "",
     };
 
     try {
@@ -109,27 +233,159 @@ export function GoalsPage() {
     }
   };
 
-  const goals = goalsQuery.data ?? [];
-  const activeCount = goals.filter((g) => !isZeroMoney(g.remaining)).length;
+  const goals = useMemo(() => goalsQuery.data ?? [], [goalsQuery.data]);
+  const activeGoals = useMemo(() => goals.filter((g) => !isZeroMoney(g.remaining)), [goals]);
+  const achievedGoals = useMemo(() => goals.filter((g) => isZeroMoney(g.remaining)), [goals]);
+
+  const defaultSelectedGoal = useMemo(() => pickDefaultSpotlightGoal(goals), [goals]);
+  const selectedGoal = useMemo(() => {
+    if (selectedGoalId != null) {
+      const found = goals.find((g) => g.id === selectedGoalId);
+      if (found) return found;
+    }
+    return defaultSelectedGoal;
+  }, [goals, selectedGoalId, defaultSelectedGoal]);
+
+  // Live preview appearance for Create / Edit modal
+  const suggestedAppearance = useMemo(() => suggestGoalAppearance(name), [name]);
+  const previewIconSlug: GoalIconSlug = manualIcon ?? suggestedAppearance.icon;
+  const previewColorSlug: GoalColorSlug = manualColor ?? suggestedAppearance.color;
+  const PreviewIcon = GOAL_ICON_MAP[previewIconSlug].icon;
+  const previewColor = GOAL_COLOR_MAP[previewColorSlug];
+  const isOverridden = manualIcon !== null || manualColor !== null;
+
+  const selectedAppearance = selectedGoal ? resolveGoalAppearance(selectedGoal) : null;
+  const selectedCompleted = selectedGoal ? isZeroMoney(selectedGoal.remaining) : false;
+
+  const renderRailRow = (goal: GoalMetrics, completed: boolean) => {
+    const isSelected = selectedGoal?.id === goal.id;
+    const appearance = resolveGoalAppearance(goal);
+    const Icon = appearance.icon;
+    const barClass = completed
+      ? GOAL_COLOR_MAP.emerald.accentBarClass
+      : appearance.color.accentBarClass;
+    const hasProgress = !isZeroMoney(goal.progress);
+
+    return (
+      <button
+        key={goal.id}
+        type="button"
+        onClick={() => setSelectedGoalId(goal.id)}
+        aria-pressed={isSelected}
+        className={`group relative flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left transition duration-150 active:scale-[0.985] ${
+          isSelected ? "bg-surface-2 text-ink" : "text-ink/90 hover:bg-surface-hover/65"
+        }`}
+      >
+        {/* Thin vertical accent bar on active row */}
+        <span
+          aria-hidden="true"
+          className={`absolute left-1 top-2.5 bottom-2.5 w-[3px] rounded-full transition-opacity duration-200 ${barClass} ${
+            isSelected ? "opacity-100" : "opacity-0"
+          }`}
+        />
+
+        <div className="flex min-w-0 items-center gap-3 pl-1">
+          <span
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${appearance.color.bgClass} ${appearance.color.textClass}`}
+          >
+            <Icon className="h-4 w-4 stroke-[1.85]" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`truncate text-[13px] font-medium ${
+                  completed ? "text-muted" : "text-ink"
+                }`}
+              >
+                {goal.name}
+              </span>
+            </div>
+            <div className="mt-0.5 truncate text-[11px] text-muted tabular-nums">
+              {completed
+                ? fmt.money(goal.target_amount, goal.currency)
+                : hasProgress
+                  ? `${fmt.money(goal.progress, goal.currency)} / ${fmt.money(goal.target_amount, goal.currency)}`
+                  : fmt.pct(goal.progress_pct, 0)}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2.5">
+          {!completed && !isZeroMoney(goal.req_monthly) && (
+            <span className="hidden text-[11px] text-subtle tabular-nums sm:inline">
+              {fmt.money(goal.req_monthly, goal.currency)}
+              {t("goal.perMonth")}
+            </span>
+          )}
+          {completed ? (
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-positive-soft text-positive">
+              <CheckCircle2 className="h-3.5 w-3.5 stroke-[2]" />
+            </span>
+          ) : (
+            <MicroProgressRing
+              progressPct={goal.progress_pct}
+              strokeClass={appearance.color.arcStrokeClass}
+            />
+          )}
+        </div>
+      </button>
+    );
+  };
+
+  const subtitleText = goalsQuery.isLoading
+    ? t("common.loading")
+    : `${goals.length} ${goals.length === 1 ? t("goal.singular") : t("goal.plural")} · ${activeGoals.length} ${t("goal.activeLabel")} · ${achievedGoals.length} ${t("goal.achievedLabel")}`;
 
   return (
     <div className="space-y-4">
+      {/* Clean Top Strip (no mixed-currency Total Reserved banner) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted tabular-nums">
-          {goalsQuery.isLoading
-            ? "Loading..."
-            : `${goals.length} ${goals.length === 1 ? "goal" : "goals"} · ${activeCount} active`}
-        </p>
-        <button
-          type="button"
-          disabled={isOffline}
-          title={isOffline ? "Available when online" : "Create new goal"}
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          {t("goal.newGoal")}
-        </button>
+        <p className="text-xs text-muted tabular-nums">{subtitleText}</p>
+
+        <div className="flex items-center gap-2">
+          {/* Segmented Spotlight | List toggle */}
+          <div
+            role="tablist"
+            aria-label="Goals view mode"
+            className="inline-flex rounded-full bg-surface p-0.5 text-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "spotlight"}
+              onClick={() => handleViewModeChange("spotlight")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                viewMode === "spotlight" ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              <Target className="h-3.5 w-3.5" />
+              {t("goal.view.spotlight")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "list"}
+              onClick={() => handleViewModeChange("list")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                viewMode === "list" ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+              {t("goal.view.list")}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={isOffline}
+            title={isOffline ? t("common.offlineDisabled") : t("goal.newGoal")}
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t("goal.newGoal")}
+          </button>
+        </div>
       </div>
 
       {actionError && (
@@ -144,19 +400,215 @@ export function GoalsPage() {
         </div>
       )}
 
-      {/* Mobile Stacked Cards (< md) OR Desktop Table (md+) */}
-      {isMobile ? (
+      {/* Spotlight Mode */}
+      {viewMode === "spotlight" ? (
+        goalsQuery.isLoading ? (
+          <div className="rounded-3xl bg-surface px-6 py-16 text-center text-xs text-muted">
+            {t("goal.loading")}
+          </div>
+        ) : goals.length === 0 || !selectedGoal || !selectedAppearance ? (
+          <div className="rounded-3xl bg-surface px-6 py-16 text-center text-xs text-muted">
+            {t("goal.empty")}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr] lg:items-start">
+            {/* Left (60%) — Spotlight Stage */}
+            <section aria-label="Goal spotlight" className="rounded-3xl bg-surface p-5 sm:p-7">
+              {/* Quiet Eyebrow + Goal Identity */}
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span
+                    className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-colors duration-300 ${selectedAppearance.color.bgClass} ${selectedAppearance.color.textClass}`}
+                  >
+                    <selectedAppearance.icon className="h-5 w-5 stroke-[1.85]" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-medium uppercase tracking-[0.14em] text-subtle">
+                      {selectedCompleted ? t("goal.eyebrow.achieved") : t("goal.eyebrow.focus")}
+                    </div>
+                    <h2 className="mt-0.5 truncate text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                      {selectedGoal.name}
+                    </h2>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs text-muted tabular-nums">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                      selectedGoal.currency === "USD"
+                        ? "bg-info-soft text-info"
+                        : "bg-positive-soft text-positive"
+                    }`}
+                  >
+                    {selectedGoal.currency}
+                  </span>
+                  <span>{fmt.date(selectedGoal.deadline)}</span>
+                </div>
+              </div>
+
+              {/* Precision Watch-Bezel SVG Dial */}
+              <div className="my-5 sm:my-6">
+                <GoalSpotlightDial goal={selectedGoal} color={selectedAppearance.color} />
+              </div>
+
+              {/* 3 Borderless Tonal Metric Tiles */}
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                {selectedCompleted ? (
+                  <>
+                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                        {t("goal.target")}
+                      </div>
+                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                        {fmt.money(selectedGoal.target_amount, selectedGoal.currency)}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                        {t("goal.spent")}
+                      </div>
+                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                        {fmt.money(selectedGoal.spent, selectedGoal.currency)}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                        {t("goal.targetDate")}
+                      </div>
+                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                        {fmt.date(selectedGoal.deadline)}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                        {t("goal.reserved")}
+                      </div>
+                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                        {fmt.money(selectedGoal.reserved, selectedGoal.currency)}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                        {t("goal.remaining")}
+                      </div>
+                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                        {fmt.money(selectedGoal.remaining, selectedGoal.currency)}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-surface-2 px-3.5 py-3">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-subtle">
+                        {t("goal.requiredPace")}
+                      </div>
+                      <div className="mt-1 truncate text-xs font-semibold text-ink tabular-nums sm:text-sm">
+                        <span>{fmt.money(selectedGoal.req_monthly, selectedGoal.currency)}</span>
+                        <span className="text-[11px] font-normal text-muted">
+                          {t("goal.perMonth")}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Footer Actions (offline-safe) */}
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                <div>
+                  {!selectedCompleted && (
+                    <button
+                      type="button"
+                      disabled={isOffline}
+                      title={isOffline ? t("common.offlineDisabled") : t("goal.addFunds")}
+                      onClick={() => handleAddFunds(selectedGoal)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {t("goal.addFunds")}
+                    </button>
+                  )}
+                </div>
+
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isOffline}
+                    title={isOffline ? t("common.offlineDisabled") : t("goal.edit")}
+                    onClick={() => openEdit(selectedGoal)}
+                    aria-label={`Edit goal ${selectedGoal.name}`}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-xs font-medium text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    {t("goal.edit")}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isOffline}
+                    title={isOffline ? t("common.offlineDisabled") : t("goal.delete")}
+                    onClick={() => deleteMutation.mutate(selectedGoal.id)}
+                    aria-label={`Delete goal ${selectedGoal.name}`}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-xs font-medium text-muted transition hover:bg-expense-soft hover:text-expense active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {t("goal.delete")}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Right (40%) — Quiet Selector Rail */}
+            <aside
+              aria-label="Goals selector"
+              className="space-y-4 rounded-3xl bg-surface p-3.5 sm:p-4"
+            >
+              {activeGoals.length > 0 && (
+                <div>
+                  <div className="mb-2 flex items-center justify-between px-2">
+                    <h3 className="text-[10px] font-medium uppercase tracking-[0.12em] text-subtle">
+                      {t("goal.section.active")}
+                    </h3>
+                    <span className="text-[10px] text-subtle tabular-nums">
+                      {activeGoals.length}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {activeGoals.map((goal) => renderRailRow(goal, false))}
+                  </div>
+                </div>
+              )}
+
+              {achievedGoals.length > 0 && (
+                <div className={activeGoals.length > 0 ? "pt-1" : ""}>
+                  <div className="mb-2 flex items-center justify-between px-2">
+                    <h3 className="text-[10px] font-medium uppercase tracking-[0.12em] text-subtle">
+                      {t("goal.section.achieved")}
+                    </h3>
+                    <span className="text-[10px] text-subtle tabular-nums">
+                      {achievedGoals.length}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    {achievedGoals.map((goal) => renderRailRow(goal, true))}
+                  </div>
+                </div>
+              )}
+            </aside>
+          </div>
+        )
+      ) : isMobile ? (
+        /* List Mode — Mobile Stacked Cards */
         <div className="space-y-3">
           {goalsQuery.isLoading && (
             <div className="rounded-2xl bg-surface px-4 py-8 text-center text-xs text-muted">
-              Loading goals...
+              {t("goal.loading")}
             </div>
           )}
 
           {goals.map((goal) => {
             const completed = isZeroMoney(goal.remaining);
-            const badge = getGoalIconBadge(goal.name);
-            const Icon = badge.icon;
+            const appearance = resolveGoalAppearance(goal);
+            const Icon = appearance.icon;
             return (
               <div
                 key={goal.id}
@@ -167,7 +619,7 @@ export function GoalsPage() {
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex min-w-0 items-center gap-3">
                     <span
-                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${badge.bgClass} ${badge.textClass}`}
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${appearance.color.bgClass} ${appearance.color.textClass}`}
                     >
                       <Icon className="h-4 w-4 stroke-[1.85]" />
                     </span>
@@ -200,7 +652,9 @@ export function GoalsPage() {
                 {/* Soft Rounded Pill Progress Bar */}
                 <div className="mt-3.5 h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
                   <div
-                    className="h-full rounded-full bg-accent transition-[width] duration-500 ease-[var(--ease-emphasized)]"
+                    className={`h-full rounded-full transition-[width] duration-500 ease-[var(--ease-emphasized)] ${
+                      completed ? GOAL_COLOR_MAP.emerald.swatchClass : appearance.color.swatchClass
+                    }`}
                     style={{ width: clampPctForCss(goal.progress_pct) }}
                   />
                 </div>
@@ -208,19 +662,19 @@ export function GoalsPage() {
                 {/* Reserved / Target / Remaining */}
                 <div className="mt-3.5 grid grid-cols-3 gap-2 text-[11px]">
                   <div>
-                    <div className="text-subtle">Reserved</div>
+                    <div className="text-subtle">{t("goal.reserved")}</div>
                     <div className="mt-0.5 font-medium text-ink tabular-nums">
                       {fmt.money(goal.reserved, goal.currency)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-subtle">Target</div>
+                    <div className="text-subtle">{t("goal.target")}</div>
                     <div className="mt-0.5 font-medium text-ink tabular-nums">
                       {fmt.money(goal.target_amount, goal.currency)}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-subtle">Remaining</div>
+                    <div className="text-subtle">{t("goal.remaining")}</div>
                     <div className="mt-0.5 font-medium text-ink tabular-nums">
                       {fmt.money(goal.remaining, goal.currency)}
                     </div>
@@ -229,12 +683,23 @@ export function GoalsPage() {
 
                 <div className="mt-3 flex items-center justify-between border-t border-hairline pt-2.5 text-[11px] text-muted">
                   <span className="tabular-nums">
-                    Req. Monthly:{" "}
+                    {t("goal.reqMonthly")}:{" "}
                     <strong className="font-semibold text-ink">
                       {fmt.money(goal.req_monthly, goal.currency)}
                     </strong>
                   </span>
                   <div className="inline-flex items-center gap-1">
+                    {!completed && (
+                      <button
+                        type="button"
+                        disabled={isOffline}
+                        onClick={() => handleAddFunds(goal)}
+                        aria-label={`Add funds to ${goal.name}`}
+                        className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent transition hover:opacity-85 disabled:opacity-35"
+                      >
+                        + {t("goal.addFunds")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={isOffline}
@@ -260,21 +725,22 @@ export function GoalsPage() {
           })}
         </div>
       ) : (
+        /* List Mode — Desktop Table */
         <div className="overflow-hidden rounded-3xl bg-surface">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="border-b border-hairline bg-surface-2/60 text-[10px] font-medium uppercase tracking-[0.1em] text-muted">
                   <th className="px-4 py-3 text-left">Goal</th>
-                  <th className="px-3 py-3 text-center">Currency</th>
-                  <th className="px-3 py-3 text-right">Target</th>
-                  <th className="px-3 py-3 text-right">Reserved</th>
-                  <th className="px-3 py-3 text-right">Spent</th>
-                  <th className="px-3 py-3 text-right">Progress</th>
-                  <th className="px-3 py-3 text-right">Remaining</th>
+                  <th className="px-3 py-3 text-center">{t("goal.currency")}</th>
+                  <th className="px-3 py-3 text-right">{t("goal.target")}</th>
+                  <th className="px-3 py-3 text-right">{t("goal.reserved")}</th>
+                  <th className="px-3 py-3 text-right">{t("goal.spent")}</th>
+                  <th className="px-3 py-3 text-right">{t("goal.progress")}</th>
+                  <th className="px-3 py-3 text-right">{t("goal.remaining")}</th>
                   <th className="px-3 py-3 text-center">%</th>
-                  <th className="px-3 py-3 text-center">Deadline</th>
-                  <th className="px-3 py-3 text-right">Req. Monthly</th>
+                  <th className="px-3 py-3 text-center">{t("goal.deadline")}</th>
+                  <th className="px-3 py-3 text-right">{t("goal.reqMonthly")}</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -282,15 +748,15 @@ export function GoalsPage() {
                 {goalsQuery.isLoading && (
                   <tr>
                     <td colSpan={11} className="px-4 py-10 text-center text-muted">
-                      Loading goals...
+                      {t("goal.loading")}
                     </td>
                   </tr>
                 )}
 
                 {goals.map((goal) => {
                   const completed = isZeroMoney(goal.remaining);
-                  const badge = getGoalIconBadge(goal.name);
-                  const Icon = badge.icon;
+                  const appearance = resolveGoalAppearance(goal);
+                  const Icon = appearance.icon;
                   return (
                     <tr
                       key={goal.id}
@@ -301,7 +767,7 @@ export function GoalsPage() {
                       <td className="px-4 py-3 font-medium">
                         <div className="flex items-center gap-2.5">
                           <span
-                            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badge.bgClass} ${badge.textClass}`}
+                            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${appearance.color.bgClass} ${appearance.color.textClass}`}
                           >
                             <Icon className="h-3.5 w-3.5 stroke-[1.85]" />
                           </span>
@@ -343,7 +809,11 @@ export function GoalsPage() {
                         <div className="flex flex-col items-center gap-1">
                           <div className="h-2.5 w-20 overflow-hidden rounded-full bg-surface-3">
                             <div
-                              className="h-full rounded-full bg-accent transition-[width] duration-500 ease-[var(--ease-emphasized)]"
+                              className={`h-full rounded-full transition-[width] duration-500 ease-[var(--ease-emphasized)] ${
+                                completed
+                                  ? GOAL_COLOR_MAP.emerald.swatchClass
+                                  : appearance.color.swatchClass
+                              }`}
                               style={{ width: clampPctForCss(goal.progress_pct) }}
                             />
                           </div>
@@ -360,10 +830,22 @@ export function GoalsPage() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
+                          {!completed && (
+                            <button
+                              type="button"
+                              disabled={isOffline}
+                              title={isOffline ? t("common.offlineDisabled") : t("goal.addFunds")}
+                              onClick={() => handleAddFunds(goal)}
+                              aria-label={`Add funds to ${goal.name}`}
+                              className="rounded-full p-1.5 text-muted transition hover:bg-accent-soft hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={isOffline}
-                            title={isOffline ? "Available when online" : "Edit goal"}
+                            title={isOffline ? t("common.offlineDisabled") : t("goal.edit")}
                             onClick={() => openEdit(goal)}
                             aria-label={`Edit goal ${goal.name}`}
                             className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-35"
@@ -373,7 +855,7 @@ export function GoalsPage() {
                           <button
                             type="button"
                             disabled={isOffline}
-                            title={isOffline ? "Available when online" : "Delete goal"}
+                            title={isOffline ? t("common.offlineDisabled") : t("goal.delete")}
                             onClick={() => deleteMutation.mutate(goal.id)}
                             aria-label={`Delete goal ${goal.name}`}
                             className="rounded-full p-1.5 text-muted transition hover:bg-surface-hover hover:text-expense disabled:cursor-not-allowed disabled:opacity-35"
@@ -391,7 +873,7 @@ export function GoalsPage() {
         </div>
       )}
 
-      {/* Create / Edit Modal */}
+      {/* Create / Edit Goal Modal with Live Auto-Suggest + Icon & Color Picker */}
       {modalPresence.mounted && (
         <ModalPortal>
           <div
@@ -409,13 +891,14 @@ export function GoalsPage() {
               }`}
             />
             <div
-              className={`relative z-10 w-full max-w-md rounded-3xl border border-hairline-strong bg-surface p-6 shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
+              className={`relative z-10 flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-hairline-strong bg-surface shadow-2xl transition-[transform,opacity] duration-[var(--dur-med)] ease-[var(--ease-emphasized)] ${
                 modalPresence.state === "open" ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
               }`}
             >
-              <div className="flex items-center justify-between border-b border-hairline pb-3">
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-hairline px-6 py-4">
                 <h2 className="text-base font-semibold text-ink">
-                  {editing ? "Edit Goal" : "New Goal"}
+                  {editing ? t("goal.editGoal") : t("goal.newGoal")}
                 </h2>
                 <button
                   type="button"
@@ -427,25 +910,75 @@ export function GoalsPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} className="mt-4 space-y-3.5 text-xs">
+              <form
+                onSubmit={handleSubmit}
+                className="flex-1 space-y-4 overflow-y-auto px-6 py-4 text-xs"
+              >
+                {/* Live Preview Header */}
+                <div
+                  data-testid="goal-modal-preview"
+                  data-icon={previewIconSlug}
+                  data-color={previewColorSlug}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 px-3.5 py-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${previewColor.bgClass} ${previewColor.textClass}`}
+                    >
+                      <PreviewIcon className="h-5 w-5 stroke-[1.85]" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-ink">
+                        {name.trim() || t("goal.newGoal")}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
+                        <span className={`h-2 w-2 rounded-full ${previewColor.swatchClass}`} />
+                        <span>{previewColor.label}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {isOverridden ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManualIcon(null);
+                        setManualColor(null);
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-muted transition hover:text-ink"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      {t("goal.resetAuto")}
+                    </button>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[10px] font-medium text-muted">
+                      <Sparkles className="h-3 w-3" />
+                      {t("goal.autoBadge")}
+                    </span>
+                  )}
+                </div>
+
+                {/* Goal Name */}
                 <div>
                   <label className="mb-1 block text-muted" htmlFor="goal-name">
-                    Goal Name
+                    {t("goal.nameLabel")}
                   </label>
                   <input
                     id="goal-name"
                     type="text"
                     required
+                    placeholder={t("goal.namePlaceholder")}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
+                    className="w-full rounded-xl border border-hairline-strong bg-surface-2 px-3 py-2 text-ink placeholder:text-subtle focus:border-accent focus:outline-none"
                   />
                 </div>
 
+                {/* Target Amount + Currency */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="mb-1 block text-muted" htmlFor="goal-target">
-                      Target Amount
+                      {t("goal.targetAmount")}
                     </label>
                     <input
                       id="goal-target"
@@ -454,19 +987,19 @@ export function GoalsPage() {
                       required
                       value={targetAmount}
                       onChange={(e) => setTargetAmount(e.target.value)}
-                      className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
+                      className="w-full rounded-xl border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label className="mb-1 block text-muted" htmlFor="goal-currency">
-                      Currency
+                      {t("goal.currency")}
                     </label>
                     <select
                       id="goal-currency"
                       value={currency}
                       onChange={(e) => setCurrency(e.target.value as Currency)}
-                      className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
+                      className="w-full rounded-xl border border-hairline-strong bg-surface-2 px-3 py-2 text-ink focus:border-accent focus:outline-none"
                     >
                       <option value="COP">COP</option>
                       <option value="USD">USD</option>
@@ -474,9 +1007,10 @@ export function GoalsPage() {
                   </div>
                 </div>
 
+                {/* Deadline */}
                 <div>
                   <label className="mb-1 block text-muted" htmlFor="goal-deadline">
-                    Deadline
+                    {t("goal.deadline")}
                   </label>
                   <input
                     id="goal-deadline"
@@ -484,14 +1018,69 @@ export function GoalsPage() {
                     required
                     value={deadline}
                     onChange={(e) => setDeadline(e.target.value)}
-                    className="w-full rounded-lg border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
+                    className="w-full rounded-xl border border-hairline-strong bg-surface-2 px-3 py-2 text-ink tabular-nums focus:border-accent focus:outline-none"
                   />
+                </div>
+
+                {/* Color Swatch Row */}
+                <div>
+                  <div className="mb-2 text-muted">{t("goal.colorLabel")}</div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {GOAL_COLORS.map((preset) => {
+                      const active = previewColorSlug === preset.slug;
+                      return (
+                        <button
+                          key={preset.slug}
+                          type="button"
+                          onClick={() => setManualColor(preset.slug)}
+                          aria-label={`Color ${preset.label}`}
+                          aria-pressed={active}
+                          title={preset.label}
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition active:scale-95 ${
+                            active
+                              ? "ring-2 ring-ink ring-offset-2 ring-offset-surface"
+                              : "opacity-80 hover:opacity-100"
+                          }`}
+                        >
+                          <span className={`h-5 w-5 rounded-full ${preset.swatchClass}`} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Icon Picker Grid */}
+                <div>
+                  <div className="mb-2 text-muted">{t("goal.iconLabel")}</div>
+                  <div className="grid max-h-40 grid-cols-7 gap-1.5 overflow-y-auto rounded-2xl bg-surface-2 p-2">
+                    {GOAL_ICONS.map((opt) => {
+                      const IconComp = opt.icon;
+                      const active = previewIconSlug === opt.slug;
+                      return (
+                        <button
+                          key={opt.slug}
+                          type="button"
+                          onClick={() => setManualIcon(opt.slug)}
+                          aria-label={`Icon ${opt.label}`}
+                          aria-pressed={active}
+                          title={opt.label}
+                          className={`flex h-9 w-full items-center justify-center rounded-xl transition active:scale-95 ${
+                            active
+                              ? `${previewColor.bgClass} ${previewColor.textClass} ring-1 ring-current/35`
+                              : "text-muted hover:bg-surface-hover hover:text-ink"
+                          }`}
+                        >
+                          <IconComp className="h-4 w-4 stroke-[1.85]" />
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {formError && (
                   <div
                     role="alert"
-                    className="rounded-lg border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
+                    className="rounded-xl border border-expense/30 bg-expense-soft px-3 py-2 text-xs text-expense"
                   >
                     {formError}
                   </div>
@@ -501,16 +1090,16 @@ export function GoalsPage() {
                   <button
                     type="button"
                     onClick={() => setModalOpen(false)}
-                    className="rounded-lg border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
+                    className="rounded-xl border border-hairline-strong px-4 py-2 text-xs text-muted transition hover:bg-surface-hover hover:text-ink active:scale-[0.97]"
                   >
-                    Cancel
+                    {t("common.cancel")}
                   </button>
                   <button
                     type="submit"
                     disabled={createMutation.isPending || updateMutation.isPending}
-                    className="rounded-lg bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
+                    className="rounded-xl bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
                   >
-                    {editing ? "Save Changes" : "Create Goal"}
+                    {editing ? t("goal.saveChanges") : t("goal.createGoal")}
                   </button>
                 </div>
               </form>

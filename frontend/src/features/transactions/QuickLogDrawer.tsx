@@ -37,6 +37,9 @@ interface QuickLogDrawerProps {
   onCreateFxTransfer: (payload: FxTransferPayload) => Promise<void>;
   isSubmitting: boolean;
   isOffline?: boolean;
+  sessionKey?: number;
+  initialGoalId?: number | null;
+  initialType?: QuickLogMode;
 }
 
 const MODE_OPTIONS: { value: QuickLogMode; label: string }[] = [
@@ -88,9 +91,32 @@ export function QuickLogDrawer(props: QuickLogDrawerProps) {
 
   return (
     <ModalPortal>
-      <QuickLogDrawerContent {...props} presenceState={state} />
+      <QuickLogDrawerContent key={props.sessionKey ?? 0} {...props} presenceState={state} />
     </ModalPortal>
   );
+}
+
+function resolveAccountForCurrency(
+  accounts: Account[],
+  preferredCurrency: Currency | null,
+  preferredId: number | null,
+  excludeId?: number | null,
+): Account | null {
+  const pool = excludeId != null ? accounts.filter((a) => a.id !== excludeId) : accounts;
+  if (preferredCurrency) {
+    const currencyPool = pool.filter((a) => a.currency === preferredCurrency);
+    if (currencyPool.length > 0) {
+      if (preferredId !== null) {
+        const remembered = currencyPool.find((a) => a.id === preferredId && a.is_active);
+        if (remembered) return remembered;
+      }
+      const available = currencyPool.find((a) => a.is_active && a.is_available);
+      if (available) return available;
+      const anyActive = currencyPool.find((a) => a.is_active);
+      return anyActive ?? currencyPool[0] ?? null;
+    }
+  }
+  return resolveDefaultAccount(pool, preferredId);
 }
 
 function QuickLogDrawerContent({
@@ -103,6 +129,8 @@ function QuickLogDrawerContent({
   onCreateFxTransfer,
   isSubmitting,
   isOffline = false,
+  initialGoalId = null,
+  initialType = "Expense",
   presenceState,
 }: QuickLogDrawerProps & { presenceState: PresenceState }) {
   const activeAccounts = useMemo(() => {
@@ -110,16 +138,35 @@ function QuickLogDrawerContent({
     return active.length > 0 ? active : accounts;
   }, [accounts]);
 
-  const initialFrom = useMemo(
-    () => resolveDefaultAccount(activeAccounts, getLastFromAccountId()),
-    [activeAccounts],
+  const initialGoal = useMemo(
+    () => (initialGoalId != null ? (goals.find((g) => g.id === initialGoalId) ?? null) : null),
+    [goals, initialGoalId],
   );
-  const initialTo = useMemo(() => {
-    const candidate = resolveDefaultAccount(activeAccounts, getLastToAccountId());
-    return candidate;
-  }, [activeAccounts]);
+  const preferredCurrency = initialGoal?.currency ?? null;
 
-  const [mode, setMode] = useState<QuickLogMode>("Expense");
+  const initialFrom = useMemo(
+    () =>
+      preferredCurrency
+        ? resolveAccountForCurrency(activeAccounts, preferredCurrency, getLastFromAccountId())
+        : resolveDefaultAccount(activeAccounts, getLastFromAccountId()),
+    [activeAccounts, preferredCurrency],
+  );
+  const initialTo = useMemo(
+    () =>
+      preferredCurrency
+        ? resolveAccountForCurrency(
+            activeAccounts,
+            preferredCurrency,
+            getLastToAccountId(),
+            initialFrom?.id ?? null,
+          )
+        : resolveDefaultAccount(activeAccounts, getLastToAccountId()),
+    [activeAccounts, preferredCurrency, initialFrom],
+  );
+
+  const resolvedInitialCurrency: Currency = initialFrom?.currency ?? preferredCurrency ?? "COP";
+
+  const [mode, setMode] = useState<QuickLogMode>(() => initialType);
   const [date, setDate] = useState<string>(() => localIsoDate(0));
   const [fromAccountId, setFromAccountId] = useState<string>(() =>
     initialFrom ? String(initialFrom.id) : "",
@@ -127,13 +174,15 @@ function QuickLogDrawerContent({
   const [toAccountId, setToAccountId] = useState<string>(() =>
     initialTo && initialTo.id !== initialFrom?.id ? String(initialTo.id) : "",
   );
-  const [currency, setCurrency] = useState<Currency>(() => initialFrom?.currency ?? "COP");
+  const [currency, setCurrency] = useState<Currency>(() => resolvedInitialCurrency);
   const [amount, setAmount] = useState<string>("");
   const [fxRate, setFxRate] = useState<string>(() =>
-    initialFrom?.currency === "USD" && liveFxRate ? liveFxRate : "",
+    resolvedInitialCurrency === "USD" && liveFxRate ? liveFxRate : "",
   );
   const [category, setCategory] = useState<string>("");
-  const [goalId, setGoalId] = useState<string>("");
+  const [goalId, setGoalId] = useState<string>(() =>
+    initialGoalId != null ? String(initialGoalId) : "",
+  );
   const [description, setDescription] = useState<string>("");
 
   // FX Transfer specific fields

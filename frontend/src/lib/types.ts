@@ -124,6 +124,8 @@ export interface GoalMetrics {
   req_monthly: string;
   target_cop: string;
   remaining_cop: string;
+  icon?: string;
+  color?: string;
 }
 
 export interface GoalWritePayload {
@@ -131,6 +133,8 @@ export interface GoalWritePayload {
   target_amount: string;
   currency: Currency;
   deadline: string;
+  icon?: string;
+  color?: string;
 }
 
 export interface IntegrityCheck {

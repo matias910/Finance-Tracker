@@ -1,5 +1,5 @@
 import { useFormatters } from "../../lib/appSettings";
-import { getGoalIconBadge } from "../../lib/categoryIcons";
+import { resolveGoalAppearance } from "../../lib/goalCustomization";
 import { useT } from "../../lib/i18n";
 import { clampPctForCss } from "../../lib/money";
 import type { GoalMetrics } from "../../lib/types";
@@ -34,14 +34,14 @@ export function ActiveGoalsCard({ goals, staggerIndex }: ActiveGoalsCardProps) {
             </thead>
             <tbody className="divide-y divide-hairline">
               {goals.map((goal) => {
-                const badge = getGoalIconBadge(goal.name);
-                const Icon = badge.icon;
+                const appearance = resolveGoalAppearance(goal);
+                const Icon = appearance.icon;
                 return (
                   <tr key={goal.id} className="text-ink transition hover:bg-surface-hover/50">
                     <td className="max-w-[115px] py-2 pr-1 font-medium xl:max-w-[135px]">
                       <div className="flex items-center gap-2" title={goal.name}>
                         <span
-                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${badge.bgClass} ${badge.textClass}`}
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${appearance.color.bgClass} ${appearance.color.textClass}`}
                         >
                           <Icon className="h-3.5 w-3.5 stroke-[1.85]" />
                         </span>

@@ -17,6 +17,8 @@ from django.utils import timezone
 
 from finance.importers.csv_importer import ImportReport, RowLogEntry, import_workbook
 from finance.models import (
+    GOAL_COLOR_SLUGS,
+    GOAL_ICON_SLUGS,
     Account,
     AccountType,
     Currency,
@@ -225,12 +227,20 @@ def _import_structured_payload(
                 if currency not in valid_currencies:
                     raise ValueError(f"Unsupported currency '{currency}'.")
                 deadline = _parse_iso_date(row.get("deadline"), "deadline")
+                icon = str(row.get("icon") or "").strip().lower()
+                if icon and icon not in GOAL_ICON_SLUGS:
+                    raise ValueError(f"Unsupported goal icon '{icon}'.")
+                color = str(row.get("color") or "").strip().lower()
+                if color and color not in GOAL_COLOR_SLUGS:
+                    raise ValueError(f"Unsupported goal color '{color}'.")
 
                 goal = Goal(
                     name=name,
                     target_amount=target_amount,
                     currency=currency,
                     deadline=deadline,
+                    icon=icon,
+                    color=color,
                 )
                 goal.full_clean()
                 with transaction.atomic():

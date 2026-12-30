@@ -66,11 +66,56 @@ class Account(models.Model):
         return f"{self.name} ({self.currency})"
 
 
+GOAL_ICON_SLUGS: tuple[str, ...] = (
+    "target",
+    "plane",
+    "luggage",
+    "bike",
+    "car",
+    "smartphone",
+    "laptop",
+    "tablet",
+    "headphones",
+    "watch",
+    "sparkles",
+    "home",
+    "graduation-cap",
+    "shield",
+    "music",
+    "dumbbell",
+    "heart",
+    "gift",
+    "briefcase",
+    "camera",
+    "gamepad-2",
+    "wallet",
+    "landmark",
+    "shirt",
+    "coffee",
+    "flame",
+    "compass",
+    "piggy-bank",
+)
+
+GOAL_COLOR_SLUGS: tuple[str, ...] = (
+    "emerald",
+    "amber",
+    "slate",
+    "indigo",
+    "terracotta",
+    "sage",
+    "plum",
+    "graphite",
+)
+
+
 class Goal(models.Model):
     name = models.CharField(max_length=120, unique=True)
     target_amount = models.DecimalField(max_digits=18, decimal_places=2)
     currency = models.CharField(max_length=3, choices=Currency.choices)
     deadline = models.DateField()
+    icon = models.CharField(max_length=40, blank=True, default="")
+    color = models.CharField(max_length=24, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

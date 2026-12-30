@@ -41,6 +41,8 @@ def build_export_payload() -> dict[str, Any]:
             "target_amount": str(goal.target_amount),
             "currency": goal.currency,
             "deadline": goal.deadline.isoformat(),
+            "icon": goal.icon,
+            "color": goal.color,
         }
         for goal in Goal.objects.all().order_by("deadline", "id")
     ]
@@ -139,7 +141,7 @@ def build_export_csv_zip() -> bytes:
         zf.writestr(
             "goals.csv",
             _rows_to_csv_bytes(
-                ["id", "name", "target_amount", "currency", "deadline"],
+                ["id", "name", "target_amount", "currency", "deadline", "icon", "color"],
                 payload["goals"],
             ),
         )
